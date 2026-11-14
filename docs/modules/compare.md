@@ -258,18 +258,34 @@ typing no longer touches the board.**
   session -> 401, a customer account or an unentitled organization -> 403 (it is
   an XHR, so never a redirect and never data); staff always. Fewer than 2
   characters returns an empty 200 without touching the database; 128 is the
-  maximum. The query is the board's own indexed word match over the board's own
-  source clause (temporary warehouses only), grouped by `matched_product_id`
-  (unmatched offers by normalised file name): display name (catalogue AR/EN by
-  language, else the file name), product id, offers, warehouses, best discount,
-  lowest public price (`money.Amount`). **No COUNT of the board and no fuzzy
-  fallback**: the fuzzy catalogue retrieval alone can take the 500 ms the whole
-  suggestion budget (400 ms) cannot afford, and a misspelt name gets "no
-  suggestions" while the "view all" line still runs the full search (which does
-  retry fuzzily). On timeout or error the fragment is the "view all" line plus a
+  maximum. The dropdown has **no query of its own**: it reads the board's first
+  page (96 rows, the default newest order) through the same service path the
+  board's search uses (`listMarketRows`: indexed text search, then the catalogue
+  retry), and groups those rows in Go by `matched_product_id` (unmatched offers
+  by normalised file name): display name (catalogue AR/EN by language, else the
+  file name), product id, offers, warehouses, best discount, lowest public price
+  (`money.Amount`). No COUNT and no deadline of its own (the request context and
+  the pool's `statement_timeout` bound it); the page script aborts a suggestion
+  that has not answered in 8 s and shows the error note instead of
+  "جارٍ البحث..." forever. On error the fragment is the "view all" line plus a
   "تعذّر جلب الاقتراحات" note, never a 5xx page. Nothing is cached: prices are
-  never cached on this board, and eight grouped lines are not worth a second key
-  space.
+  never cached on this board.
+- **Why the dropdown failed in production (2026-11-15).** A dedicated grouped
+  query under a 400 ms, then 1.5 s, budget answered "تعذّر جلب الاقتراحات" on
+  every keystroke; without the budget it sat on "جارٍ البحث...". The cause was
+  the search clause shared by every board read: the catalogue arm was
+  `r.matched_product_id IN (SELECT … catalog.products …)` inside an `OR` with
+  the row-name match. A hashed SubPlan cannot be an index arm, so no index served
+  the `OR`, and every search that needed all matches (the COUNT, «الأكثر صلة»,
+  the old suggestion query) read every `compare.file_rows` row through
+  `platform.normalize_arabic`. It is now `= ANY(ARRAY(SELECT …))` (an InitPlan),
+  and the planner BitmapOrs `compare_file_rows_market_name_trgm` with
+  `compare_file_rows_matched_product`. Measured on 600,000 rows (750 matches for
+  «يوني»): COUNT 404 -> 41 ms, relevance page 411 -> 52 ms, newest page 37 ms
+  (unchanged); identical row counts; `market_matching_test.go` 18.6 s -> 0.3 s
+  against that data. Two-letter queries still scan (pg_trgm needs three
+  characters to use the index): ~1 s for COUNT/relevance there, while the
+  dropdown's newest read stays ~120 ms.
 - Strings are bilingual keys (`market.board.*`, `market.suggest.*` in
   `internal/shared/i18n/catalog_market_board.go`).
 

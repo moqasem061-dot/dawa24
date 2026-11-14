@@ -34,9 +34,18 @@ func marketSearchFilter(filter compare.MarketDiscountsFilter) (string, []any) {
 		catalogTerms = append(catalogTerms, "("+valid+marketCatalogSearch+" LIKE "+param+")")
 	}
 	args = append(args, filter.CatalogIDs)
-	clause := fmt.Sprintf(`(length($1::text) > 0 AND ((%s) OR r.matched_product_id IN (
+	// The catalogue match is = ANY(ARRAY(subquery)), not IN (subquery). ARRAY()
+	// makes it an InitPlan evaluated once, so every arm of the OR is a plain
+	// indexable condition — the trigram index on the row name
+	// (compare_file_rows_market_name_trgm) and the matched-product index
+	// (compare_file_rows_matched_product) — and the planner can BitmapOr them.
+	// With IN (subquery) the arm is a hashed SubPlan, no index can serve the OR,
+	// and every search read every row of compare.file_rows through
+	// platform.normalize_arabic: the count, the relevance sort and the search
+	// box's dropdown all ran for seconds on production.
+	clause := fmt.Sprintf(`(length($1::text) > 0 AND ((%s) OR r.matched_product_id = ANY(ARRAY(
 		SELECT cp.id FROM catalog.products cp WHERE cp.deleted_at IS NULL AND (%s)
-	) OR r.matched_product_id = ANY($%d::bigint[])))`, strings.Join(rowTerms, " AND "), strings.Join(catalogTerms, " AND "), len(args))
+	)) OR r.matched_product_id = ANY($%d::bigint[])))`, strings.Join(rowTerms, " AND "), strings.Join(catalogTerms, " AND "), len(args))
 	return clause, args
 }
 

@@ -34,6 +34,10 @@
 	var SUGGEST_URL = BASE + '/suggest';
 	var SUGGEST_DEBOUNCE_MS = 200;
 	var SUGGEST_MIN_CHARS = 2;
+	// A suggestion that has not arrived by now is not coming in time to be
+	// useful: the request is aborted and the list says it could not load,
+	// rather than saying "searching" forever.
+	var SUGGEST_TIMEOUT_MS = 8000;
 	var PREFETCH_MAX = 6;
 	var PREFETCH_TTL_MS = 30000;
 	var VIEW_KEY = 'd24_market_view';
@@ -302,6 +306,7 @@
 	var sugRevision = 0;
 	var sugController = null;
 	var sugTimer = null;
+	var sugDeadline = null;
 	var composing = false;
 	var activeIndex = -1;
 
@@ -318,6 +323,7 @@
 
 	function closeSuggest() {
 		window.clearTimeout(sugTimer);
+		window.clearTimeout(sugDeadline);
 		sugRevision += 1;
 		if (sugController) sugController.abort();
 		sugController = null;
@@ -376,7 +382,13 @@
 		sugRevision += 1;
 		var mine = sugRevision;
 		if (sugController) sugController.abort();
-		sugController = typeof AbortController === 'function' ? new AbortController() : null;
+		window.clearTimeout(sugDeadline);
+		var mineController = typeof AbortController === 'function' ? new AbortController() : null;
+		sugController = mineController;
+		var timedOut = false;
+		if (mineController) {
+			sugDeadline = window.setTimeout(function () { timedOut = true; mineController.abort(); }, SUGGEST_TIMEOUT_MS);
+		}
 		var url = SUGGEST_URL + '?q=' + encodeURIComponent(q);
 		var lang = currentLang();
 		if (lang) url += '&lang=' + encodeURIComponent(lang);
@@ -388,11 +400,16 @@
 			if (!res.ok) throw new Error('status ' + res.status);
 			return res.text();
 		}).then(function (html) {
-			if (mine !== sugRevision || document.activeElement !== search) return;
+			// A blur closes the list and bumps the revision, so a response for
+			// a box the reader left is already dropped here.
+			if (mine !== sugRevision) return;
+			window.clearTimeout(sugDeadline);
 			if (html.trim() === '') { closeSuggest(); return; }
 			renderSuggestions(html);
 		}).catch(function (err) {
-			if (mine !== sugRevision || (err && err.name === 'AbortError')) return;
+			if (mine !== sugRevision) return;
+			window.clearTimeout(sugDeadline);
+			if (err && err.name === 'AbortError' && !timedOut) return;
 			list.textContent = '';
 			list.removeAttribute('aria-busy');
 			showState(msgSuggestError, 'error');
@@ -592,6 +609,7 @@
 	window.__dawaMarketBoard = {
 		destroy: function () {
 			window.clearTimeout(sugTimer);
+			window.clearTimeout(sugDeadline);
 			if (controller) controller.abort();
 			if (sugController) sugController.abort();
 			disposers.forEach(function (d) { d(); });
