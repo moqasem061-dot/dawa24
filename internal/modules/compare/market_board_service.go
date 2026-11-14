@@ -106,9 +106,24 @@ func (s *Service) ListMarketDiscounts(ctx context.Context, filter MarketDiscount
 	filter.Query = marketQuery(filter.Query)
 	filter.CatalogIDs = nil
 
-	result, err := s.repo.ListMarketDiscounts(ctx, filter)
+	result, filter, err := s.listMarketRows(ctx, filter)
 	if err != nil {
 		return nil, err
+	}
+	s.decorateBoard(ctx, filter, result)
+	s.nameBoardProduct(ctx, filter, result)
+	return result, nil
+}
+
+// listMarketRows reads one page of the board's rows, retrying once through the
+// catalogue when the indexed text search found nothing. The board and the
+// search box's dropdown both read through it, so the dropdown finds exactly
+// what the board would. It returns the filter the rows were read with (the
+// retry adds the catalogue candidates), which is the filter the count must use.
+func (s *Service) listMarketRows(ctx context.Context, filter MarketDiscountsFilter) (*MarketDiscountsResult, MarketDiscountsFilter, error) {
+	result, err := s.repo.ListMarketDiscounts(ctx, filter)
+	if err != nil {
+		return nil, filter, err
 	}
 
 	// Nothing matched the indexed text search. The reader may have typed the name
@@ -127,10 +142,7 @@ func (s *Service) ListMarketDiscounts(ctx context.Context, filter MarketDiscount
 			}
 		}
 	}
-
-	s.decorateBoard(ctx, filter, result)
-	s.nameBoardProduct(ctx, filter, result)
-	return result, nil
+	return result, filter, nil
 }
 
 // marketProductNamer is implemented by the Postgres repository, and only by it,

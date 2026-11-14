@@ -85,30 +85,35 @@ func TestMarketBoardNamesTheFilteredProduct(t *testing.T) {
 	}
 }
 
-type suggestingRepo struct {
+// boardRowsRepo answers the board's listing with fixed rows and records the
+// filter it was asked with, so the dropdown can be checked against the board.
+type boardRowsRepo struct {
 	countingMarketRepo
 	calls   int
-	gotQ    string
-	gotMax  int
-	lines   []MarketSuggestion
+	got     MarketDiscountsFilter
+	items   []*MarketDiscountRow
 	failing bool
 }
 
-func (r *suggestingRepo) SuggestMarketDiscounts(_ context.Context, q string, limit int) ([]MarketSuggestion, error) {
+func (r *boardRowsRepo) ListMarketDiscounts(_ context.Context, f MarketDiscountsFilter) (*MarketDiscountsResult, error) {
 	r.calls++
-	r.gotQ, r.gotMax = q, limit
+	r.got = f
 	if r.failing {
-		return nil, errors.New("deadline exceeded")
+		return nil, errors.New("connection refused")
 	}
-	return r.lines, nil
+	return &MarketDiscountsResult{Items: r.items, Page: 1, Limit: f.Limit, TotalPages: 1}, nil
 }
 
 func TestSuggestMarketDiscounts(t *testing.T) {
-	line := func(name string) MarketSuggestion {
-		return MarketSuggestion{FileName: name, Offers: 1, Warehouses: 1, LowestPrice: money.MustParse("1.00")}
+	row := func(name string, pid int64) *MarketDiscountRow {
+		r := &MarketDiscountRow{ProductName: name, SupplierName: name, OriginalPrice: money.MustParse("1.00")}
+		if pid > 0 {
+			r.MatchedProductID, r.InCatalog = &pid, true
+		}
+		return r
 	}
 	t.Run("a one-character query never reaches the database", func(t *testing.T) {
-		repo := &suggestingRepo{lines: []MarketSuggestion{line("x")}}
+		repo := &boardRowsRepo{items: []*MarketDiscountRow{row("x", 0)}}
 		for _, q := range []string{"", "  ", "ب", " b "} {
 			out, err := (&Service{repo: repo}).SuggestMarketDiscounts(context.Background(), q, 8)
 			if err != nil || len(out) != 0 {
@@ -119,33 +124,59 @@ func TestSuggestMarketDiscounts(t *testing.T) {
 			t.Fatalf("database called %d times for queries under two characters", repo.calls)
 		}
 	})
-	t.Run("two Arabic characters are enough, and the limit is capped at eight", func(t *testing.T) {
-		var many []MarketSuggestion
-		for i := 0; i < 20; i++ {
-			many = append(many, line("n"))
+	t.Run("it reads the board's own search, first page by relevance", func(t *testing.T) {
+		repo := &boardRowsRepo{}
+		if _, err := (&Service{repo: repo}).SuggestMarketDiscounts(context.Background(), "  يوني   500 ", 8); err != nil {
+			t.Fatal(err)
 		}
-		repo := &suggestingRepo{lines: many}
+		if repo.got.Query != "يوني 500" || repo.got.SortBy != "relevance" || repo.got.Page != 1 || repo.got.Limit != 96 {
+			t.Fatalf("board asked with %+v, want the normalised query, relevance, page 1 of 96", repo.got)
+		}
+	})
+	t.Run("two Arabic characters are enough, and the lines are capped at eight", func(t *testing.T) {
+		var many []*MarketDiscountRow
+		for i := 0; i < 20; i++ {
+			many = append(many, row("n", int64(i+1)))
+		}
+		repo := &boardRowsRepo{items: many}
 		out, err := (&Service{repo: repo}).SuggestMarketDiscounts(context.Background(), "بن", 50)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(out) != MarketSuggestMaxItems || repo.gotMax != MarketSuggestMaxItems {
-			t.Fatalf("returned %d lines, asked for %d, want at most %d", len(out), repo.gotMax, MarketSuggestMaxItems)
+		if len(out) != MarketSuggestMaxItems {
+			t.Fatalf("returned %d lines, want %d", len(out), MarketSuggestMaxItems)
 		}
 	})
-	t.Run("a failure is the unavailable sentinel, never a raw error", func(t *testing.T) {
-		repo := &suggestingRepo{failing: true}
+	t.Run("a board failure is the unavailable sentinel, never a raw error", func(t *testing.T) {
+		repo := &boardRowsRepo{failing: true}
 		_, err := (&Service{repo: repo}).SuggestMarketDiscounts(context.Background(), "panadol", 8)
 		if !errors.Is(err, ErrSuggestUnavailable) {
 			t.Fatalf("err = %v, want ErrSuggestUnavailable", err)
 		}
 	})
-	t.Run("a repository without suggestions is unavailable", func(t *testing.T) {
-		_, err := (&Service{repo: &countingMarketRepo{}}).SuggestMarketDiscounts(context.Background(), "panadol", 8)
-		if !errors.Is(err, ErrSuggestUnavailable) {
-			t.Fatalf("err = %v, want ErrSuggestUnavailable", err)
-		}
-	})
+}
+
+func TestGroupMarketSuggestions(t *testing.T) {
+	pid := int64(7)
+	rows := []*MarketDiscountRow{
+		{ProductName: "بانادول اكسترا", InCatalog: true, MatchedProductID: &pid, CatalogNameAR: "بانادول", SupplierName: "A", OriginalPrice: money.MustParse("50.00"), DiscountPercent: 10},
+		{ProductName: "panadol x", SupplierName: "C", OriginalPrice: money.MustParse("9.00"), DiscountPercent: 5},
+		{ProductName: "بانادول", InCatalog: true, MatchedProductID: &pid, SupplierName: "B", OriginalPrice: money.MustParse("40.00"), DiscountPercent: 30},
+		{ProductName: " panadol x ", SupplierName: "c", OriginalPrice: money.MustParse("8.50"), DiscountPercent: 0},
+		{ProductName: "other", SupplierName: "D", OriginalPrice: money.MustParse("1.00")},
+	}
+	got := groupMarketSuggestions(rows, 2)
+	if len(got) != 2 {
+		t.Fatalf("want 2 lines (limit), got %d", len(got))
+	}
+	p := got[0]
+	if p.ProductID == nil || *p.ProductID != 7 || p.NameAR != "بانادول" || p.Offers != 2 || p.Warehouses != 2 || p.BestDiscount != 30 || p.LowestPrice.String() != "40.00" {
+		t.Errorf("product line wrong: %+v", p)
+	}
+	u := got[1]
+	if u.ProductID != nil || u.Offers != 2 || u.Warehouses != 1 || u.BestDiscount != 5 || u.LowestPrice.String() != "8.50" {
+		t.Errorf("unmatched line wrong: %+v", u)
+	}
 }
 
 func TestMarketSuggestionDisplayName(t *testing.T) {

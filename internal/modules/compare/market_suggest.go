@@ -3,8 +3,11 @@ package compare
 import (
 	"context"
 	"errors"
-	"time"
+	"strconv"
+	"strings"
 	"unicode/utf8"
+
+	"github.com/moqasem061-dot/dawa24/internal/shared/productmatch"
 )
 
 // The search box's dropdown.
@@ -17,15 +20,23 @@ import (
 //
 // Decisions worth knowing:
 //
-//   - No COUNT of the board and no fuzzy retry. The suggestions are a lookup,
-//     not a search: the fuzzy catalogue retrieval can take up to 500 ms on its
-//     own, which is longer than the whole suggestion budget. A misspelt name
-//     gets "no suggestions" here and the full search (which does retry fuzzily)
-//     behind the "view all" line.
-//   - Prices are read live and never cached, the same rule as the board. The
-//     grouping could be cached; at 8 lines it is not worth a second key space.
-//   - A deadline, not an error page. When the budget runs out the caller gets
-//     ErrSuggestUnavailable and renders an empty dropdown with a note.
+//   - The dropdown reads the board, not a query of its own. It asks the same
+//     service path the board's search does (listMarketRows: the indexed text
+//     search, then the catalogue retry for a name spelt the way a sheet spells
+//     it), for the first page in relevance order, and folds those rows into
+//     lines in Go. A dedicated grouped SQL query used to sit here, under a
+//     400 ms and then a 1.5 s deadline, and production answered "تعذّر جلب
+//     الاقتراحات" on every keystroke while the board answered the same search.
+//     Sharing the path means a suggestion can only name a row the board shows,
+//     and never a private compare upload.
+//   - No deadline of its own. The board has none either; the request's own
+//     context is the bound (the page aborts a stale request on the next
+//     keystroke, which cancels its query) and so is the pool's
+//     statement_timeout.
+//   - No COUNT. The figures on a line (offers, warehouses, best discount,
+//     lowest price) are over the rows read, which is every offer for all but
+//     very broad searches.
+//   - Prices are read live and never cached, the same rule as the board.
 
 const (
 	// MarketSuggestMinChars is the shortest query that asks the database.
@@ -35,17 +46,14 @@ const (
 	// MarketSuggestMaxItems is the most lines the dropdown shows.
 	MarketSuggestMaxItems = 8
 
-	marketSuggestBudget = 1500 * time.Millisecond
+	// marketSuggestRows is how many board rows (one board page at its
+	// largest size) the dropdown reads to build its lines.
+	marketSuggestRows = 96
 )
 
-// ErrSuggestUnavailable means suggestions could not be produced in time (or at
-// all). It is not a reason to fail a page.
+// ErrSuggestUnavailable means the board could not be read. It is not a reason
+// to fail a page.
 var ErrSuggestUnavailable = errors.New("compare: market suggestions unavailable")
-
-// marketSuggester is implemented by the Postgres repository, and only by it.
-type marketSuggester interface {
-	SuggestMarketDiscounts(ctx context.Context, query string, limit int) ([]MarketSuggestion, error)
-}
 
 // SuggestMarketDiscounts returns up to limit lines (at most
 // MarketSuggestMaxItems) matching query on the public board. A query shorter
@@ -59,19 +67,72 @@ func (s *Service) SuggestMarketDiscounts(ctx context.Context, query string, limi
 	if limit <= 0 || limit > MarketSuggestMaxItems {
 		limit = MarketSuggestMaxItems
 	}
-	repo, ok := s.repo.(marketSuggester)
-	if !ok {
-		return nil, ErrSuggestUnavailable
-	}
-	ctx, cancel := context.WithTimeout(ctx, marketSuggestBudget)
-	defer cancel()
-	out, err := repo.SuggestMarketDiscounts(ctx, query, limit)
+	res, _, err := s.listMarketRows(ctx, MarketDiscountsFilter{
+		Query:  query,
+		SortBy: "relevance",
+		Page:   1,
+		Limit:  marketSuggestRows,
+	})
 	if err != nil {
 		s.warn(ctx, "market board: suggestions unavailable", err)
 		return nil, ErrSuggestUnavailable
 	}
-	if len(out) > limit {
-		out = out[:limit]
+	return groupMarketSuggestions(res.Items, limit), nil
+}
+
+// groupMarketSuggestions folds board rows into at most limit dropdown lines:
+// one per catalogue product, or, for offers no product was matched to, one per
+// normalised file name. Lines keep the order in which their first row appeared,
+// which is the board's relevance order.
+func groupMarketSuggestions(rows []*MarketDiscountRow, limit int) []MarketSuggestion {
+	type line struct {
+		s          MarketSuggestion
+		warehouses map[string]struct{}
 	}
-	return out, nil
+	var order []string
+	lines := map[string]*line{}
+	for _, row := range rows {
+		if row == nil {
+			continue
+		}
+		var key string
+		var productID *int64
+		if row.InCatalog && row.MatchedProductID != nil {
+			id := *row.MatchedProductID
+			productID = &id
+			key = "p:" + strconv.FormatInt(id, 10)
+		} else {
+			key = "n:" + productmatch.NormalizeText(row.ProductName)
+		}
+		l, ok := lines[key]
+		if !ok {
+			if len(order) >= limit {
+				continue
+			}
+			l = &line{warehouses: map[string]struct{}{}}
+			l.s.ProductID = productID
+			if productID != nil {
+				l.s.NameAR, l.s.NameEN = row.CatalogNameAR, row.CatalogNameEN
+			}
+			l.s.FileName = strings.TrimSpace(row.ProductName)
+			l.s.LowestPrice = row.OriginalPrice
+			lines[key] = l
+			order = append(order, key)
+		}
+		l.s.Offers++
+		l.warehouses[strings.ToLower(strings.TrimSpace(row.SupplierName))] = struct{}{}
+		if row.DiscountPercent > l.s.BestDiscount {
+			l.s.BestDiscount = row.DiscountPercent
+		}
+		if row.OriginalPrice.Minor() > 0 && (l.s.LowestPrice.Minor() <= 0 || row.OriginalPrice.Minor() < l.s.LowestPrice.Minor()) {
+			l.s.LowestPrice = row.OriginalPrice
+		}
+	}
+	out := make([]MarketSuggestion, 0, len(order))
+	for _, key := range order {
+		l := lines[key]
+		l.s.Warehouses = len(l.warehouses)
+		out = append(out, l.s)
+	}
+	return out
 }

@@ -17,51 +17,6 @@ import (
 	"github.com/moqasem061-dot/dawa24/internal/ui"
 )
 
-// SuggestMarketDiscounts mirrors what the Postgres query does, over the same
-// fixture the page tests use: temporary warehouses only, matched offers grouped
-// by product, unmatched ones by name. The SQL itself is exercised against a real
-// database in test/integration/market_board_rebuild_test.go.
-func (m *mockCompareRepoE2E) SuggestMarketDiscounts(_ context.Context, query string, limit int) ([]compare.MarketSuggestion, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	byKey := map[string]*compare.MarketSuggestion{}
-	var order []string
-	for fileID, rows := range m.fileRows {
-		file := m.files[fileID]
-		if file == nil || !file.IsTempWarehouse {
-			continue
-		}
-		for _, r := range rows {
-			if !strings.Contains(strings.ToLower(r.RawName), strings.ToLower(query)) {
-				continue
-			}
-			key := "n:" + r.RawName
-			if r.MatchedProductID != nil {
-				key = "p:" + string(rune(*r.MatchedProductID))
-			}
-			s, ok := byKey[key]
-			if !ok {
-				s = &compare.MarketSuggestion{ProductID: r.MatchedProductID, FileName: r.RawName, LowestPrice: r.Price}
-				byKey[key] = s
-				order = append(order, key)
-			}
-			s.Offers++
-			s.Warehouses++
-			if r.Discount > s.BestDiscount {
-				s.BestDiscount = r.Discount
-			}
-		}
-	}
-	var out []compare.MarketSuggestion
-	for _, key := range order {
-		out = append(out, *byKey[key])
-		if len(out) == limit {
-			break
-		}
-	}
-	return out, nil
-}
-
 type entitlementRepo struct {
 	billing.Repository
 	allow bool

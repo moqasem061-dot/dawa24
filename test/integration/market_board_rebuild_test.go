@@ -3,6 +3,8 @@ package integration_test
 import (
 	"context"
 	"fmt"
+	"io"
+	"log/slog"
 	"math/rand"
 	"strings"
 	"testing"
@@ -145,7 +147,9 @@ func TestMarketBoardProductFilterMaxDiscountAndSuggestions(t *testing.T) {
 	})
 
 	t.Run("suggestions are grouped, capped and never include a private upload", func(t *testing.T) {
-		got, err := repo.SuggestMarketDiscounts(ctx, token, 8)
+		// Through the service, as the dropdown runs it: the board's own query.
+		svc := compare.NewService(repo, slog.New(slog.NewTextHandler(io.Discard, nil)))
+		got, err := svc.SuggestMarketDiscounts(ctx, token, 8)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -173,7 +177,7 @@ func TestMarketBoardProductFilterMaxDiscountAndSuggestions(t *testing.T) {
 		if a.NameAR == "" || a.NameEN == "" {
 			t.Fatalf("catalogue names missing: %+v", *a)
 		}
-		capped, err := repo.SuggestMarketDiscounts(ctx, token, 2)
+		capped, err := svc.SuggestMarketDiscounts(ctx, token, 2)
 		if err != nil || len(capped) != 2 {
 			t.Fatalf("capped = %d err=%v, want 2", len(capped), err)
 		}
