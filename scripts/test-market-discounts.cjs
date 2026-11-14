@@ -268,9 +268,6 @@ test('list and grid are the same markup', async () => {
 test('the pager swaps in place, prefetches on hover, and back restores the page', async () => {
   await page.goto(origin + '/market-discounts?fixture=many&lang=en');
   await mark();
-  const stat = () => page.locator('.md-stat.is-accent dd').textContent();
-  const highest = await stat();
-  assert.match(highest, /59%/, 'the highest discount of the whole board, not of page 1');
 
   const next = page.locator('.b2b-pagination-controls a', { hasText: '2' }).first();
   await next.hover();
@@ -283,7 +280,6 @@ test('the pager swaps in place, prefetches on hover, and back restores the page'
   await settle();
   assert.equal(fragmentRequests.length, prefetched, 'the click used the prefetched fragment');
   assert.match(await page.locator('#md-results article').first().textContent(), /صنف رقم 2[5-9]|صنف رقم 3/);
-  assert.equal(await stat(), highest, 'the highest discount does not change with the page');
   assert.deepEqual(await untouched(), { document: true, form: true, results: true, header: true });
   assert.equal(await page.evaluate(() => document.activeElement.id), 'md-results-heading', 'focus moves to the results heading');
 

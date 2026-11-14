@@ -6084,40 +6084,6 @@ form.filter-bar { margin: 0; }
   color: var(--text-muted);
 }
 
-/* The three numbers, as one strip of equal cells rather than three loose cards. */
-.md-stats {
-  display: flex;
-  margin: 0;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  background: var(--bg-surface-sunken);
-  overflow: hidden;
-}
-.md-stat {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.125rem;
-  padding: 0.4375rem 0.875rem;
-  min-inline-size: 5.25rem;
-}
-.md-stat + .md-stat { border-inline-start: 1px solid var(--border-subtle); }
-.md-stat dt {
-  margin: 0;
-  font-size: 0.625rem;
-  font-weight: 700;
-  color: var(--text-muted);
-  white-space: nowrap;
-}
-.md-stat dd {
-  margin: 0;
-  font-size: 1rem;
-  font-weight: 900;
-  line-height: 1.2;
-  color: var(--text-primary);
-}
-.md-stat.is-accent dd { color: var(--success); }
-
 /* Controls ---------------------------------------------------------------- */
 
 .md-controls { margin-block-end: 0; }
@@ -6265,8 +6231,6 @@ form.filter-bar { margin: 0; }
 
 @media (max-width: 768px) {
   .md-header { align-items: stretch; }
-  .md-stats { inline-size: 100%; }
-  .md-stat { flex: 1 1 0; min-inline-size: 0; }
   .md-controls-row .md-search-wrap,
   .md-controls-row .md-select { flex-basis: 100%; }
   .md-controls-spacer { display: none; }
@@ -6562,7 +6526,6 @@ form.filter-bar { margin: 0; }
   flex-wrap: wrap;
   margin-block: 0.75rem;
 }
-.md-summary .md-stats { flex: 0 0 auto; }
 
 .md-chips {
   display: flex;

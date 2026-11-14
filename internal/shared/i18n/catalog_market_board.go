@@ -9,10 +9,6 @@ func loadMarketBoardKeys(e *engine) {
 	addKey(e, "market.board.page_title", ns, "خصومات السوق العامة | دوا 24", "Public market discounts | Dawa24", "Market board document title")
 	addKey(e, "market.board.subtitle", ns, "كشوف أسعار المستودعات المؤقتة التي ترفعها إدارة المنصة — أسعار الجمهور ونسب الخصم كما وردت من السوق.", "Temporary-warehouse price lists uploaded by the platform team: public prices and discounts as the market quoted them.", "Market board subtitle")
 
-	addKey(e, "market.board.stat.items", ns, "أصناف مرصودة", "Offers tracked", "Market board stat")
-	addKey(e, "market.board.stat.warehouses", ns, "المستودعات", "Warehouses", "Market board stat")
-	addKey(e, "market.board.stat.max", ns, "أعلى خصم", "Highest discount", "Market board stat")
-	addKey(e, "market.board.stat.unknown", ns, "تعذّر حساب الإجمالي الآن. الأصناف المعروضة صحيحة وحديثة.", "The total could not be counted right now. The offers shown are correct and current.", "Market board stat tooltip")
 	addKey(e, "market.board.results_heading", ns, "نتائج خصومات السوق", "Market discount results", "Market board results heading")
 	addKey(e, "market.board.loading_failed", ns, "تعذّر تحديث النتائج. حاول مرة أخرى.", "The results could not be updated. Try again.", "Market board refresh failure")
 

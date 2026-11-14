@@ -16,43 +16,16 @@ type marketChip struct {
 	Href  string
 }
 
-// MarketDiscountsResults is the whole results surface of the board: the three
-// numbers, the active-filter chips, the offers and the pager. The full page
+// MarketDiscountsResults is the whole results surface of the board: the
+// active-filter chips, the offers and the pager. The full page
 // renders it inside <section id="md-results">; a request that targets that
 // region gets just this, so the header, the controls and the sidebar are never
 // re-rendered or swapped.
-//
-// The numbers live here, not in the page header, so they change with the
-// results they describe. "أعلى خصم" is the highest discount on the whole
-// filtered board (result.MaxDiscount, from the same cached scan as the count),
-// never the highest on the page on show.
 templ MarketDiscountsResults(lang string, result *compare.MarketDiscountsResult, filter compare.MarketDiscountsFilter, view string) {
 	{{ chips := marketChips(lang, result, filter, view) }}
 	<div class="md-fragment" data-md-fragment data-page={ strconv.Itoa(result.Page) }>
 		<h2 id="md-results-heading" class="sr-only" tabindex="-1">{ marketResultsHeading(lang, result) }</h2>
 		<div class="md-summary">
-			<dl class="md-stats">
-				<div class="md-stat">
-					<dt>{ i18n.T(lang, "market.board.stat.items") }</dt>
-					if result.TotalKnown {
-						<dd class="tabular-nums">{ fmt.Sprintf("%d", result.TotalCount) }</dd>
-					} else {
-						<dd class="tabular-nums" title={ i18n.T(lang, "market.board.stat.unknown") }>—</dd>
-					}
-				</div>
-				<div class="md-stat">
-					<dt>{ i18n.T(lang, "market.board.stat.warehouses") }</dt>
-					<dd class="tabular-nums">{ fmt.Sprintf("%d", len(result.AvailableSuppliers)) }</dd>
-				</div>
-				<div class="md-stat is-accent">
-					<dt>{ i18n.T(lang, "market.board.stat.max") }</dt>
-					if result.TotalKnown && result.TotalCount > 0 {
-						<dd class="tabular-nums">{ formatDiscount(result.MaxDiscount) }%</dd>
-					} else {
-						<dd class="tabular-nums" title={ i18n.T(lang, "market.board.stat.unknown") }>—</dd>
-					}
-				</div>
-			</dl>
 			if len(chips) > 0 {
 				<ul class="md-chips" aria-label={ i18n.T(lang, "market.board.chips_label") }>
 					for _, chip := range chips {

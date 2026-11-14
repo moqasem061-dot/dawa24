@@ -21,42 +21,19 @@ func renderResults(t *testing.T, lang string, result *compare.MarketDiscountsRes
 	return buf.String()
 }
 
-func statValue(t *testing.T, html, label string) string {
-	t.Helper()
-	m := regexp.MustCompile(`<dt>` + regexp.QuoteMeta(label) + `</dt>\s*<dd[^>]*>([^<]*)</dd>`).FindStringSubmatch(html)
-	if m == nil {
-		t.Fatalf("stat %q not found in:\n%s", label, html)
-	}
-	return strings.TrimSpace(m[1])
-}
-
-// "أعلى خصم" is the board's highest discount for the current filter, not the
-// highest on the page on show: this page's best is 10 %, the board's is 63 %.
-func TestMarketResultsShowTheBoardWideMaximumDiscount(t *testing.T) {
+// The board shows no stats card ("أصناف مرصودة" / "المستودعات" / "أعلى خصم"):
+// it was removed on purpose.
+func TestMarketResultsShowNoStatsCard(t *testing.T) {
 	result := marketBoardResult()
 	result.TotalKnown = true
 	result.TotalCount = 240
 	result.MaxDiscount = 63
 
 	html := renderResults(t, "ar", result, compare.MarketDiscountsFilter{Page: 2, Limit: 24}, "list")
-	if got := statValue(t, html, "أعلى خصم"); got != "63%" {
-		t.Errorf("highest discount = %q, want 63%% (the board's, not the page's 10%%)", got)
-	}
-	if got := statValue(t, html, "أصناف مرصودة"); got != "240" {
-		t.Errorf("count = %q, want 240", got)
-	}
-}
-
-// With no exact total there is no board-wide maximum either; the page shows a
-// dash rather than the page's own best.
-func TestMarketResultsShowADashWhenTheMaximumIsUnknown(t *testing.T) {
-	result := marketBoardResult()
-	result.TotalKnown = false
-	result.MaxDiscount = 0
-
-	html := renderResults(t, "ar", result, compare.MarketDiscountsFilter{Page: 2, Limit: 24}, "list")
-	if got := statValue(t, html, "أعلى خصم"); got != "—" {
-		t.Errorf("highest discount = %q, want a dash", got)
+	for _, gone := range []string{"md-stats", "أصناف مرصودة", "أعلى خصم"} {
+		if strings.Contains(html, gone) {
+			t.Errorf("results still contain %q", gone)
+		}
 	}
 }
 
