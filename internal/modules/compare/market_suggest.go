@@ -23,12 +23,17 @@ import (
 //   - The dropdown reads the board, not a query of its own. It asks the same
 //     service path the board's search does (listMarketRows: the indexed text
 //     search, then the catalogue retry for a name spelt the way a sheet spells
-//     it), for the first page in relevance order, and folds those rows into
-//     lines in Go. A dedicated grouped SQL query used to sit here, under a
+//     it), for the first page in the board's default order (newest), and
+//     folds those rows into lines in Go. A dedicated grouped SQL query used to sit here, under a
 //     400 ms and then a 1.5 s deadline, and production answered "تعذّر جلب
 //     الاقتراحات" on every keystroke while the board answered the same search.
 //     Sharing the path means a suggestion can only name a row the board shows,
 //     and never a private compare upload.
+//   - Newest, not relevance. Relevance has to find every matching row before it
+//     can sort them, which on production is a scan of every warehouse row and
+//     left the dropdown on "جارٍ البحث..." indefinitely. Newest walks the upload
+//     date index and stops as soon as it has a page, exactly as the board's
+//     first page does.
 //   - No deadline of its own. The board has none either; the request's own
 //     context is the bound (the page aborts a stale request on the next
 //     keystroke, which cancels its query) and so is the pool's
@@ -69,7 +74,7 @@ func (s *Service) SuggestMarketDiscounts(ctx context.Context, query string, limi
 	}
 	res, _, err := s.listMarketRows(ctx, MarketDiscountsFilter{
 		Query:  query,
-		SortBy: "relevance",
+		SortBy: "newest",
 		Page:   1,
 		Limit:  marketSuggestRows,
 	})
@@ -83,7 +88,7 @@ func (s *Service) SuggestMarketDiscounts(ctx context.Context, query string, limi
 // groupMarketSuggestions folds board rows into at most limit dropdown lines:
 // one per catalogue product, or, for offers no product was matched to, one per
 // normalised file name. Lines keep the order in which their first row appeared,
-// which is the board's relevance order.
+// which is the board's order.
 func groupMarketSuggestions(rows []*MarketDiscountRow, limit int) []MarketSuggestion {
 	type line struct {
 		s          MarketSuggestion

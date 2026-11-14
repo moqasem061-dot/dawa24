@@ -124,13 +124,13 @@ func TestSuggestMarketDiscounts(t *testing.T) {
 			t.Fatalf("database called %d times for queries under two characters", repo.calls)
 		}
 	})
-	t.Run("it reads the board's own search, first page by relevance", func(t *testing.T) {
+	t.Run("it reads the board's own search, first page in the board's default order", func(t *testing.T) {
 		repo := &boardRowsRepo{}
 		if _, err := (&Service{repo: repo}).SuggestMarketDiscounts(context.Background(), "  يوني   500 ", 8); err != nil {
 			t.Fatal(err)
 		}
-		if repo.got.Query != "يوني 500" || repo.got.SortBy != "relevance" || repo.got.Page != 1 || repo.got.Limit != 96 {
-			t.Fatalf("board asked with %+v, want the normalised query, relevance, page 1 of 96", repo.got)
+		if repo.got.Query != "يوني 500" || repo.got.SortBy != "newest" || repo.got.Page != 1 || repo.got.Limit != 96 {
+			t.Fatalf("board asked with %+v, want the normalised query, newest, page 1 of 96", repo.got)
 		}
 	})
 	t.Run("two Arabic characters are enough, and the lines are capped at eight", func(t *testing.T) {
