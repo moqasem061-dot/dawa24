@@ -105,6 +105,12 @@ func (r *Repository) WriteResults(ctx context.Context, orgID int64, res []erp.It
 				orgID, link.IntegrationID, link.ExternalCode, link.VariantID, link.ProductID, link.LinkSource, link.LastHash, link.TaxPercent); err != nil {
 				return fmt.Errorf("erp: upsert link %s: %w", link.ExternalCode, err)
 			}
+			if link.CloseOpenReview {
+				if _, err := tx.Exec(ctx, revCloseOnLinkSQL,
+					orgID, link.IntegrationID, link.ExternalCode, link.VariantID, link.ProductID); err != nil {
+					return fmt.Errorf("erp: close review on link %s: %w", link.ExternalCode, err)
+				}
+			}
 		}
 		for _, review := range reviews {
 			// Upsert one open row per (integration, external code): a second
@@ -116,7 +122,7 @@ func (r *Repository) WriteResults(ctx context.Context, orgID int64, res []erp.It
 			}
 			tag, err := tx.Exec(ctx, revUpsertSQL,
 				orgID, review.IntegrationID, review.ExternalCode,
-				string(review.Payload), review.BatchID, candidates)
+				string(review.Payload), review.BatchID, candidates, review.ReasonCode)
 			if err != nil {
 				return fmt.Errorf("erp: review upsert: %w", err)
 			}

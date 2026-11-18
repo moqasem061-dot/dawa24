@@ -152,6 +152,10 @@ type LinkWrite struct {
 	LinkSource    string
 	LastHash      string
 	TaxPercent    *money.Amount
+	// CloseOpenReview resolves the code's open review item in the same
+	// transaction. The sync sets it on every link it writes; the manual
+	// resolve path does not (it closes its own review row with the actor).
+	CloseOpenReview bool
 }
 
 // ReviewWrite upserts one open review item for the supplier's screen.

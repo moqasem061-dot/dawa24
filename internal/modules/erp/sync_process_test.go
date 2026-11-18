@@ -429,3 +429,49 @@ func TestProcessIntakeFailedChunkStillCompletes(t *testing.T) {
 		t.Errorf("failed = %d, want 2", final.FailedCount)
 	}
 }
+
+// A code parked in review before the fix (reason ERP_ITEM_DELETED_LINK) is
+// closed by the next sync that links it: it leaves the review screens instead
+// of staying open with the old "deleted in Dawa24" reason.
+func TestProcessLinkClosesStaleOpenReview(t *testing.T) {
+	f := newProcessFixture(t, matchflow.StateAccepted)
+	batch := f.accept(intakeItem("OLD1", "2.00"))
+	f.repo.links[linkKey(3, "OLD1")] = &ProductLink{
+		OrganizationID: f.org, IntegrationID: 3, ExternalCode: "OLD1",
+		VariantID: 997, LinkSource: "sku_match", VariantDeleted: true,
+	}
+	stale := &ReviewItem{ID: 70, OrganizationID: f.org, IntegrationID: 3, ExternalCode: "OLD1",
+		ReasonCode: "ERP_ITEM_DELETED_LINK", State: "open"}
+	f.repo.reviews[70] = stale
+	f.repo.reviewsByKey[linkKey(3, "OLD1")] = stale
+	if err := f.svc.ProcessChunk(f.tenantCtx, batch.ID, 0); err != nil {
+		t.Fatal(err)
+	}
+	if f.item("OLD1").State != "created" {
+		t.Fatalf("item = %+v, want created", f.item("OLD1"))
+	}
+	if stale.State != "resolved" || stale.ResolvedVariantID == nil || *stale.ResolvedVariantID == 997 {
+		t.Fatalf("stale review = %+v, want resolved with the new variant", stale)
+	}
+	for _, link := range f.repo.linkWrites {
+		if link.ExternalCode == "OLD1" && !link.CloseOpenReview {
+			t.Errorf("sync link %+v does not close the open review", link)
+		}
+	}
+}
+
+// A code flagged again for another reason shows the current reason.
+func TestProcessReviewReasonRefreshes(t *testing.T) {
+	f := newProcessFixture(t, matchflow.StateNeedsReview)
+	stale := &ReviewItem{ID: 71, OrganizationID: f.org, IntegrationID: 3, ExternalCode: "OLD2",
+		ReasonCode: "ERP_ITEM_DELETED_LINK", State: "open"}
+	f.repo.reviews[71] = stale
+	f.repo.reviewsByKey[linkKey(3, "OLD2")] = stale
+	batch := f.accept(intakeItem("OLD2", "2.00"))
+	if err := f.svc.ProcessChunk(f.tenantCtx, batch.ID, 0); err != nil {
+		t.Fatal(err)
+	}
+	if stale.State != "open" || stale.ReasonCode != "ERP_ITEM_MATCH_REVIEW" {
+		t.Fatalf("review = %+v, want open with ERP_ITEM_MATCH_REVIEW", stale)
+	}
+}

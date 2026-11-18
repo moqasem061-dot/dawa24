@@ -143,20 +143,21 @@ func (s *Service) writeResolved(ctx context.Context, cc chunkCtx, plan *chunkPla
 		if row.linkWrite != nil {
 			row.linkWrite.VariantID = row.variantID
 			row.linkWrite.TaxPercent = row.item.Tax
+			row.linkWrite.CloseOpenReview = true
 			links = append(links, *row.linkWrite)
 		} else if row.loadedLink != nil {
 			links = append(links, LinkWrite{
 				IntegrationID: cc.IntegrationID, VariantID: row.variantID,
 				ProductID: row.loadedLink.ProductID, ExternalCode: row.item.Code,
 				LinkSource: row.loadedLink.LinkSource, LastHash: row.item.Hash(cc.WarehouseID, cc.BranchID),
-				TaxPercent: row.item.Tax,
+				TaxPercent: row.item.Tax, CloseOpenReview: true,
 			})
 		} else if row.variantID != 0 {
 			links = append(links, LinkWrite{
 				IntegrationID: cc.IntegrationID, VariantID: row.variantID,
 				ProductID: nonZeroPtr(row.productID), ExternalCode: row.item.Code,
 				LinkSource: "sku_match", LastHash: row.item.Hash(cc.WarehouseID, cc.BranchID),
-				TaxPercent: row.item.Tax,
+				TaxPercent: row.item.Tax, CloseOpenReview: true,
 			})
 		}
 	}

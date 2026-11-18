@@ -247,11 +247,19 @@ func (f *fakeSync) WriteResults(_ context.Context, orgID int64, res []ItemResult
 			}
 		}
 		f.linkWrites = append(f.linkWrites, link)
+		if link.CloseOpenReview {
+			if review, ok := f.reviewsByKey[linkKey(link.IntegrationID, link.ExternalCode)]; ok && review.State == "open" {
+				review.State = "resolved"
+				variantID := link.VariantID
+				review.ResolvedVariantID = &variantID
+				review.ResolvedProductID = link.ProductID
+			}
+		}
 	}
 	for _, review := range reviews {
 		key := linkKey(review.IntegrationID, review.ExternalCode)
 		existing, ok := f.reviewsByKey[key]
-		if !ok {
+		if !ok || existing.State != "open" { // mirrors the open-only unique index
 			id := f.next("review_items")
 			existing = &ReviewItem{ID: id, OrganizationID: orgID, State: "open"}
 			f.reviewsByKey[key] = existing
