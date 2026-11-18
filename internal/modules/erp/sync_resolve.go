@@ -95,8 +95,14 @@ func (s *Service) resolveItems(ctx context.Context, cc chunkCtx, batchID int64, 
 		return nil, err
 	}
 
-	// Tier 0: existing links. Hash-equal rows are unchanged; deleted variants
-	// go to review; the rest update through the link (tier (e)).
+	// Tier 0: existing links. Hash-equal rows are unchanged; the rest update
+	// through the link (tier (e)). A link whose variant was deleted in Dawa24
+	// (bulk "delete all variants", an org-wide replace import, a product
+	// delete) is stale: the row re-resolves through the sku, barcode and
+	// matcher tiers like a first sighting, and the new link those tiers write
+	// replaces the dead one. The deleted variant itself is never resurrected
+	// (the tiers read live variants only). Before this, the row was parked in
+	// review with ERP_ITEM_DELETED_LINK on every sync and never healed.
 	var unmatched []int
 	for i := range plan.rows {
 		row := &plan.rows[i]
@@ -104,15 +110,8 @@ func (s *Service) resolveItems(ctx context.Context, cc chunkCtx, batchID int64, 
 			continue
 		}
 		link, linked := links[row.item.Code]
-		if !linked {
+		if !linked || link.VariantDeleted {
 			unmatched = append(unmatched, i)
-			continue
-		}
-		if link.VariantDeleted {
-			row.state = "needs_review"
-			row.code = "ERP_ITEM_DELETED_LINK"
-			row.message = bilingual(row.code)
-			row.review = s.reviewWrite(cc, *row, "ERP_ITEM_DELETED_LINK")
 			continue
 		}
 		hash := row.item.Hash(cc.WarehouseID, cc.BranchID)

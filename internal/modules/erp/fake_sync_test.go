@@ -364,6 +364,56 @@ func (f *fakeSync) DismissReviewRow(_ context.Context, orgID, id, actorUserID in
 	return nil
 }
 
+// inBatchReview mirrors the postgres batchReviewScope: an open review of the
+// batch's integration whose code the batch marked needs_review.
+func (f *fakeSync) inBatchReview(orgID, batchID int64, review *ReviewItem) bool {
+	batch, ok := f.batches[batchID]
+	if !ok || batch.OrganizationID != orgID || review.OrganizationID != orgID ||
+		review.State != "open" || review.IntegrationID != batch.IntegrationID {
+		return false
+	}
+	for _, item := range f.items {
+		if item.OrganizationID == orgID && item.BatchID == batchID &&
+			item.State == "needs_review" && item.ExternalCode == review.ExternalCode {
+			return true
+		}
+	}
+	return false
+}
+
+func (f *fakeSync) ListBatchReview(_ context.Context, orgID, batchID int64, page Page) ([]ReviewItem, error) {
+	var out []ReviewItem
+	for _, review := range f.reviews {
+		if !f.inBatchReview(orgID, batchID, review) || (page.After > 0 && review.ID <= page.After) {
+			continue
+		}
+		out = append(out, *review)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	if page.Limit > 0 && len(out) > page.Limit {
+		out = out[:page.Limit]
+	}
+	return out, nil
+}
+
+func (f *fakeSync) DismissBatchReview(_ context.Context, orgID, batchID, actorUserID int64, audit AuditRecord) (int64, error) {
+	var count int64
+	for _, review := range f.reviews {
+		if !f.inBatchReview(orgID, batchID, review) {
+			continue
+		}
+		review.State = "dismissed"
+		review.ResolvedBy = &actorUserID
+		now := time.Now().UTC()
+		review.ResolvedAt = &now
+		count++
+	}
+	if count > 0 {
+		f.audits = append(f.audits, audit)
+	}
+	return count, nil
+}
+
 func (f *fakeSync) PurgeExpiredAsSystem(_ context.Context, cut Cutoffs) error {
 	f.purgerCalls++
 	f.purgerCutoffs = cut

@@ -194,6 +194,10 @@ type SyncRepository interface {
 	GetReview(ctx context.Context, orgID, id int64) (ReviewItem, error)
 	ResolveReviewRow(ctx context.Context, orgID, id, variantID, productID, actorUserID int64, audit AuditRecord) error
 	DismissReviewRow(ctx context.Context, orgID, id, actorUserID int64, audit AuditRecord) error
+	// ListBatchReview and DismissBatchReview scope the review queue to one
+	// product sync: the open items whose code that sync marked needs_review.
+	ListBatchReview(ctx context.Context, orgID, batchID int64, page Page) ([]ReviewItem, error)
+	DismissBatchReview(ctx context.Context, orgID, batchID, actorUserID int64, audit AuditRecord) (int64, error)
 	PurgeExpiredAsSystem(ctx context.Context, cut Cutoffs) error
 }
 

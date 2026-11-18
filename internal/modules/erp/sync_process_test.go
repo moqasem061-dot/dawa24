@@ -242,10 +242,13 @@ func TestProcessMatcherNeedsReviewWritesReview(t *testing.T) {
 	}
 }
 
-func TestProcessSoftDeletedLinkedVariantGoesToReview(t *testing.T) {
+// A link whose variant was deleted in Dawa24 re-resolves like a first
+// sighting: the matcher accepts it, a NEW variant is written (never the
+// deleted 999) and the link is replaced, instead of parking the row in review
+// with ERP_ITEM_DELETED_LINK on every sync.
+func TestProcessSoftDeletedLinkedVariantReResolves(t *testing.T) {
 	f := newProcessFixture(t, matchflow.StateAccepted)
 	batch := f.accept(intakeItem("DEAD1", "2.00"))
-	// The link exists but its variant was soft-deleted.
 	code := "DEAD1"
 	f.repo.links[linkKey(3, code)] = &ProductLink{
 		OrganizationID: f.org, IntegrationID: 3, ExternalCode: code,
@@ -255,11 +258,36 @@ func TestProcessSoftDeletedLinkedVariantGoesToReview(t *testing.T) {
 		t.Fatal(err)
 	}
 	row := f.item("DEAD1")
-	if row.State != "needs_review" || row.Code == nil || *row.Code != "ERP_ITEM_DELETED_LINK" {
-		t.Fatalf("row = %+v", row)
+	if row.State != "created" || row.Code != nil {
+		t.Fatalf("row = %+v, want created with no code", row)
 	}
-	if f.writer.written != nil && len(f.writer.written) != 0 {
-		t.Errorf("deleted-link items must not be written, got %+v", f.writer.written)
+	if len(f.writer.written) != 1 || f.writer.written[0].VariantID != 0 {
+		t.Fatalf("written = %+v, want one insert (VariantID 0)", f.writer.written)
+	}
+	link := f.repo.links[linkKey(3, code)]
+	if link == nil || link.VariantID == 999 || link.VariantID == 0 || link.LinkSource != "engine" {
+		t.Fatalf("link = %+v, want replaced by the new engine link", link)
+	}
+	if len(f.repo.reviewRows) != 0 {
+		t.Errorf("reviews = %+v, want none", f.repo.reviewRows)
+	}
+}
+
+// When the re-resolution cannot settle the row, it lands in review with the
+// tier's own reason, not ERP_ITEM_DELETED_LINK.
+func TestProcessSoftDeletedLinkUnmatchedGoesToMatchReview(t *testing.T) {
+	f := newProcessFixture(t, matchflow.StateNeedsReview)
+	batch := f.accept(intakeItem("DEAD2", "2.00"))
+	f.repo.links[linkKey(3, "DEAD2")] = &ProductLink{
+		OrganizationID: f.org, IntegrationID: 3, ExternalCode: "DEAD2",
+		VariantID: 998, LinkSource: "sku_match", VariantDeleted: true,
+	}
+	if err := f.svc.ProcessChunk(f.tenantCtx, batch.ID, 0); err != nil {
+		t.Fatal(err)
+	}
+	row := f.item("DEAD2")
+	if row.State != "needs_review" || row.Code == nil || *row.Code != "ERP_ITEM_MATCH_REVIEW" {
+		t.Fatalf("row = %+v", row)
 	}
 }
 

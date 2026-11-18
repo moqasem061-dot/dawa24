@@ -40,6 +40,9 @@ func (h *UIHandler) registerVendorERPRoutes(g chi.Router) {
 		gg.Get("/vendor/integrations/review/search-json", h.VendorCatalogSearchJSON)
 		gg.Post("/vendor/integrations/review/{id}/resolve", h.ErpReviewResolve)
 		gg.Post("/vendor/integrations/review/{id}/dismiss", h.ErpReviewDismiss)
+		// One product sync's own review screen and its "Ignore all".
+		gg.Get("/vendor/integrations/activity/syncs/{id}/review", h.ErpBatchReviewPage)
+		gg.Post("/vendor/integrations/activity/syncs/{id}/review/dismiss-all", h.ErpBatchReviewDismissAll)
 	})
 	g.Group(func(gg chi.Router) {
 		gg.Use(authctx.RequireTenantPagePermission("vendor.integration.manage"))

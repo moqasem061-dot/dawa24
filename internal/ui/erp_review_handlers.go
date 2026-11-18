@@ -66,7 +66,7 @@ func (h *UIHandler) reviewAction(w http.ResponseWriter, r *http.Request, run fun
 		erpLoginRedirect(w, r)
 		return
 	}
-	back := "/vendor/integrations/review"
+	back := erpReviewBack(r)
 	if h.erpSvc == nil {
 		h.redirectWithNotice(w, r, back, "error", i18n.T(lang, "common.service_unavailable"))
 		return

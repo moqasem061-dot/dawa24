@@ -2,6 +2,7 @@ package pages
 
 import (
 	"fmt"
+	"net/url"
 
 	"github.com/moqasem061-dot/dawa24/internal/modules/erp"
 	"github.com/moqasem061-dot/dawa24/internal/shared/i18n"
@@ -10,9 +11,12 @@ import (
 )
 
 // ErpReviewData is what the integration review screen renders: the
-// organization's open review items, oldest-first.
+// organization's open review items, oldest-first. With SyncID set it is one
+// product sync's own review screen: only the items that sync flagged, a way
+// back to the sync, and an "Ignore all" for that sync.
 type ErpReviewData struct {
 	Items         []erp.ReviewItem
+	SyncID        string
 	Audience      string
 	NoticeKind    string
 	NoticeMessage string
@@ -29,11 +33,37 @@ templ ErpReviewPage(data ErpReviewData, lang, dir string) {
 						@components.IconShield("icon-sm")
 					</div>
 					<h1 class="text-2xl font-black text-primary m-0">
-						{ i18n.T(lang, "erp.review.title") }
+						if data.SyncID != "" {
+							{ fmt.Sprintf(i18n.T(lang, "erp.review.sync_title"), data.SyncID) }
+						} else {
+							{ i18n.T(lang, "erp.review.title") }
+						}
 					</h1>
 				</div>
+				if data.SyncID != "" {
+					<p class="text-sm text-secondary mt-2 mb-0">{ i18n.T(lang, "erp.review.sync_hint") }</p>
+					<div class="d-flex items-center justify-between flex-wrap gap-3 mt-4">
+						<a href={ templ.SafeURL(ErpSyncPagePath(data.SyncID)) } class="btn btn-secondary btn-xs font-bold">
+							{ i18n.T(lang, "erp.review.back_to_sync") }
+						</a>
+						if len(data.Items) > 0 {
+							<div class="d-flex items-center gap-3">
+								<span class="text-xs text-secondary">{ i18n.T(lang, "erp.review.count") }: <strong class="tabular-nums">{ fmt.Sprint(len(data.Items)) }</strong></span>
+								<form
+									method="POST"
+									class="m-0"
+									action={ templ.SafeURL(ErpSyncReviewPath(data.SyncID) + "/dismiss-all") }
+									data-confirm={ i18n.T(lang, "erp.review.ignore_all_confirm") }
+								>
+									<button type="submit" class="btn btn-outline-danger btn-xs font-bold">
+										{ i18n.T(lang, "erp.review.ignore_all") }
+									</button>
+								</form>
+							</div>
+						}
+					</div>
+				}
 			</div>
-
 			if data.NoticeMessage != "" {
 				if data.NoticeKind == "error" {
 					<div class="alert alert-danger mb-4 p-4 d-flex items-center gap-3">
@@ -47,11 +77,10 @@ templ ErpReviewPage(data ErpReviewData, lang, dir string) {
 					</div>
 				}
 			}
-
 			if len(data.Items) == 0 {
 				@components.EmptyState(components.EmptyStateProps{
 					Title:   i18n.T(lang, "erp.review.title"),
-					Message: i18n.T(lang, "erp.review.empty"),
+					Message: erpReviewEmptyText(data, lang),
 				})
 			} else {
 				<div class="d-flex flex-col gap-3">
@@ -63,8 +92,12 @@ templ ErpReviewPage(data ErpReviewData, lang, dir string) {
 									<div class="text-xs text-secondary">{ i18n.T(lang, "erp.review.reason") }: { erpReasonLabel(lang, row.ReasonCode) }</div>
 								</div>
 								<div class="d-flex items-end gap-2 flex-wrap">
-									<form method="POST" class="d-flex items-end gap-2 m-0 flex-wrap"
-										action={ templ.SafeURL("/vendor/integrations/review/" + fmt.Sprintf("%d", row.ID) + "/resolve") }>
+									<form
+										method="POST"
+										class="d-flex items-end gap-2 m-0 flex-wrap"
+										action={ templ.SafeURL("/vendor/integrations/review/" + fmt.Sprintf("%d", row.ID) + "/resolve") }
+									>
+										@erpReviewSyncField(data)
 										@components.Combobox(components.ComboboxProps{
 											Name:        "product_id",
 											Label:       i18n.T(lang, "erp.review.pick_product"),
@@ -76,8 +109,12 @@ templ ErpReviewPage(data ErpReviewData, lang, dir string) {
 											{ i18n.T(lang, "erp.review.resolve") }
 										</button>
 									</form>
-									<form method="POST" class="m-0"
-										action={ templ.SafeURL(fmt.Sprintf("/vendor/integrations/review/%d/dismiss", row.ID)) }>
+									<form
+										method="POST"
+										class="m-0"
+										action={ templ.SafeURL(fmt.Sprintf("/vendor/integrations/review/%d/dismiss", row.ID)) }
+									>
+										@erpReviewSyncField(data)
 										<button type="submit" class="btn btn-outline-danger btn-xs font-bold">
 											{ i18n.T(lang, "erp.review.dismiss") }
 										</button>
@@ -111,4 +148,29 @@ templ erpReviewFacts(row erp.ReviewItem, lang string) {
 			<span>{ facts.Price } { i18n.T(lang, "common.currency_egp") }</span>
 		}
 	</div>
+}
+
+// erpReviewSyncField makes a single link / dismiss return to the sync's own
+// review screen when the form was posted from one.
+templ erpReviewSyncField(data ErpReviewData) {
+	if data.SyncID != "" {
+		<input type="hidden" name="sync" value={ data.SyncID }/>
+	}
+}
+
+func erpReviewEmptyText(data ErpReviewData, lang string) string {
+	if data.SyncID != "" {
+		return i18n.T(lang, "erp.review.sync_empty")
+	}
+	return i18n.T(lang, "erp.review.empty")
+}
+
+// ErpSyncPagePath is one product sync's detail page.
+func ErpSyncPagePath(syncID string) string {
+	return "/vendor/integrations/activity/syncs/" + url.PathEscape(syncID)
+}
+
+// ErpSyncReviewPath is one product sync's own review screen.
+func ErpSyncReviewPath(syncID string) string {
+	return ErpSyncPagePath(syncID) + "/review"
 }

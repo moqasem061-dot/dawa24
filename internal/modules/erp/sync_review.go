@@ -124,6 +124,29 @@ func (s *Service) DismissReview(ctx context.Context, orgID, id, actorUserID int6
 	return s.repo.DismissReviewRow(ctx, orgID, id, actorUserID, audit)
 }
 
+// ListBatchReview pages the open review items one product sync flagged, for
+// the per-sync review screen. An unknown or foreign batch is not found.
+func (s *Service) ListBatchReview(ctx context.Context, orgID, batchID int64, page Page) ([]ReviewItem, error) {
+	if _, err := s.repo.GetBatchByID(ctx, orgID, batchID); err != nil {
+		return nil, NewError("ERP_SYNC_NOT_FOUND", 404, nil)
+	}
+	return s.repo.ListBatchReview(ctx, orgID, batchID, page)
+}
+
+// DismissBatchReview is the per-sync "Ignore all": it dismisses every open
+// review item that sync flagged, with one audit row, and returns the count.
+// Like DismissReview it touches the review queue only; a later sync that
+// cannot match the same code opens a new review item, as before.
+func (s *Service) DismissBatchReview(ctx context.Context, orgID, batchID, actorUserID int64) (int64, error) {
+	if _, err := s.repo.GetBatchByID(ctx, orgID, batchID); err != nil {
+		return 0, NewError("ERP_SYNC_NOT_FOUND", 404, nil)
+	}
+	return s.repo.DismissBatchReview(ctx, orgID, batchID, actorUserID, AuditRecord{
+		Action: "erp.review.dismiss_batch", EntityType: "erp.sync_batches",
+		EntityID: fmt.Sprint(batchID), ActorUserID: actorUserID,
+	})
+}
+
 func reviewDisplayName(item ReviewItem) string {
 	if facts := ReviewFactsOf(item); facts.Name != "" {
 		return facts.Name
