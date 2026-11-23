@@ -67,3 +67,7 @@ docker-compose*.yml
 *.md
 !README.md
 docs
+# The ERP API reference page is compiled into the server (served at
+# /documentation), so its package must stay in the build context.
+!docs/erp-api
+docs/erp-api/*.md
