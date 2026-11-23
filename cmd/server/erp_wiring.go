@@ -45,6 +45,7 @@ func mountERP(r chi.Router, cfg *config.Config, log *slog.Logger, deps *dependen
 		rbac.NavSuppressions["integrations"] = true
 		return nil
 	}
+	mountERPDocumentation(r)
 	tag := "test"
 	if cfg.Env.IsProd() {
 		tag = "live"

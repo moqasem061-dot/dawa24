@@ -4,7 +4,10 @@
 // (trap 28: no code outside the provider packages may name a provider).
 package provider
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"errors"
+)
 
 // Provider decodes one ERP system's wire format.
 type Provider interface {
@@ -15,6 +18,18 @@ type Provider interface {
 	DecodeProductBatch(body []byte) (Batch, error)
 	// DecodeAck turns an order-acknowledgement body into references.
 	DecodeAck(body []byte) ([]AckEntry, error)
+}
+
+// ErrTooManyItems is returned by a LimitedDecoder as soon as the items array
+// holds more entries than the caller allowed. The decoder stops reading at that
+// point, so an oversized batch never allocates per-item state.
+var ErrTooManyItems = errors.New("provider: batch has too many items")
+
+// LimitedDecoder is implemented by providers that can stop decoding a product
+// batch once maxItems is exceeded (maxItems <= 0 means no limit). Callers that
+// hold a per-key item cap must prefer it over DecodeProductBatch.
+type LimitedDecoder interface {
+	DecodeProductBatchLimit(body []byte, maxItems int) (Batch, error)
 }
 
 // Batch is one decoded product-sync payload.

@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"github.com/moqasem061-dot/dawa24/internal/shared/mapsurl"
 	"net/http"
 	"strconv"
 	"strings"
@@ -21,13 +22,10 @@ func (h *UIHandler) RegisterSubmit(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	lang, dir := h.localeAndDir(r)
 
-	// Process license attachment file if uploaded. Metadata (original name,
-	// MIME, size) is kept so the persisted document row stays previewable;
-	// a missing file is not an error — the document is optional at this step.
-	// A file that was attached but could not be stored fails the form below,
-	// once it is built, rather than registering the account without it.
-	licenseMeta, licenseErr := optionalUploadFull(r, "license_file", "licenses")
-	licenseURL := licenseMeta.URL
+	// The licence attachment is stored only after Turnstile and every field
+	// check below have passed (see storeRegistrationLicense), so an anonymous
+	// request that fails validation never leaves a file on disk or in storage.
+	var licenseMeta uploadedFileMeta
 
 	var latPtr, lonPtr *float64
 	if latStr := r.PostFormValue("branch_lat"); latStr != "" {
@@ -96,7 +94,6 @@ func (h *UIHandler) RegisterSubmit(w http.ResponseWriter, r *http.Request) {
 		CommercialRegister: cr,
 		TaxNumber:          taxNum,
 		PharmacistLicense:  licenseNum,
-		LicenseDocumentURL: licenseURL,
 		GovernorateID: func() string {
 			if v := r.PostFormValue("branch_governorate_id"); v != "" {
 				return v
@@ -113,7 +110,7 @@ func (h *UIHandler) RegisterSubmit(w http.ResponseWriter, r *http.Request) {
 		Address:                  address,
 		Latitude:                 r.PostFormValue("branch_lat"),
 		Longitude:                r.PostFormValue("branch_lon"),
-		GoogleMapsURL:            r.PostFormValue("branch_google_maps_url"),
+		GoogleMapsURL:            mapsurl.Clean(r.PostFormValue("branch_google_maps_url")),
 		Specialisation:           strings.TrimSpace(r.PostFormValue("specialisation")),
 		YearsExperience:          strings.TrimSpace(r.PostFormValue("years_experience")),
 		Bio:                      strings.TrimSpace(r.PostFormValue("bio")),
@@ -126,12 +123,6 @@ func (h *UIHandler) RegisterSubmit(w http.ResponseWriter, r *http.Request) {
 	if err := h.verifyTurnstile(r, "register"); err != nil {
 		h.log.WarnContext(ctx, "registration rejected: turnstile verification failed", "error", err)
 		form.Error = i18n.T(lang, "auth.turnstile.failed")
-		h.renderPage(ctx, w, "render register page validation error", pages.RegisterPage(lang, dir, form, h.listCities(ctx), h.listGovernorates(ctx)))
-		return
-	}
-	if licenseErr != nil {
-		h.log.WarnContext(ctx, "registration licence file could not be saved", "error", licenseErr)
-		form.Error = i18n.T(lang, "upload.attachment_failed")
 		h.renderPage(ctx, w, "render register page validation error", pages.RegisterPage(lang, dir, form, h.listCities(ctx), h.listGovernorates(ctx)))
 		return
 	}
@@ -331,6 +322,15 @@ func (h *UIHandler) RegisterSubmit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 2. Organization Registration (Customer / Pharmacy or Vendor / Supplier)
+	var licenseErr error
+	licenseMeta, licenseErr = storeRegistrationLicense(r)
+	if licenseErr != nil {
+		h.log.WarnContext(ctx, "registration licence file could not be saved", "error", licenseErr)
+		form.Error = i18n.T(lang, "upload.attachment_failed")
+		h.renderPage(ctx, w, "render register page validation error", pages.RegisterPage(lang, dir, form, h.listCities(ctx), h.listGovernorates(ctx)))
+		return
+	}
+	form.LicenseDocumentURL = licenseMeta.URL
 	_, sess, regResult, err := h.idSvc.RegisterOrganization(ctx, identity.RegisterOrganizationInput{
 		Email:           form.Email,
 		Password:        password,
@@ -361,6 +361,9 @@ func (h *UIHandler) RegisterSubmit(w http.ResponseWriter, r *http.Request) {
 	})
 
 	if err != nil {
+		// The account was not created, so its licence must not stay stored.
+		removeStoredUpload(ctx, licenseMeta.URL)
+		form.LicenseDocumentURL = ""
 		h.log.WarnContext(ctx, "ui registration failed", "email", form.Email, "error", err)
 		form.Error = h.safeMessage(err, lang)
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")

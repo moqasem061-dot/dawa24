@@ -136,8 +136,10 @@ func TestIntakeTooLarge(t *testing.T) {
 	if e.Details["limit"] != 2 {
 		t.Errorf("details limit = %v", e.Details["limit"])
 	}
-	if received, _ := e.Details["received"].(int); received != 3 {
-		t.Errorf("details received = %v", e.Details["received"])
+	// Decoding stops at the cap, so the exact item count is no longer known
+	// (and must not be: counting it would mean decoding the whole batch).
+	if _, ok := e.Details["received"]; ok {
+		t.Errorf("details received = %v; want it omitted", e.Details["received"])
 	}
 }
 

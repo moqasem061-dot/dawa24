@@ -171,3 +171,7 @@ and a raw browser string, and two rows could fill a laptop screen.
   every message past the five-hundredth impossible to mark as read. Delete and
   status-update failures now report instead of redirecting as if they succeeded.
 
+
+**Behaviour changes (security audit run 6).**
+- Registration stores the licence attachment only after Turnstile and every field check pass, caps it at 10 MB for anonymous visitors, and deletes it (disk, renditions, object storage) if account creation then fails.
+- Branch Google Maps links are accepted only as https links to a Google Maps host (`internal/shared/mapsurl`), in the registration, customer and admin branch forms. Stored links that do not pass are no longer rendered as links (supplier delivery card, admin and customer branch lists).

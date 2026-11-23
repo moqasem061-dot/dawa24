@@ -308,7 +308,13 @@ func (m *mockRepo) GetOrgPlanLimits(_ context.Context, _ int64) (int, int, strin
 }
 
 func (m *mockRepo) ListPlatformRoles(_ context.Context) ([]*PlatformRole, error) { return nil, nil }
-func (m *mockRepo) GetPlatformRole(_ context.Context, _ string) (*PlatformRole, error) {
+func (m *mockRepo) GetPlatformRole(_ context.Context, key string) (*PlatformRole, error) {
+	switch key {
+	case RoleSuperAdmin:
+		return &PlatformRole{Key: key, IsStaff: true, IsOwner: true}, nil
+	case RoleAdmin:
+		return &PlatformRole{Key: key, IsStaff: true}, nil
+	}
 	return nil, apperr.NotFound("role")
 }
 func (m *mockRepo) CreatePlatformRole(_ context.Context, _ *PlatformRole, _ int64) error { return nil }

@@ -2,6 +2,7 @@ package commerce
 
 import (
 	"fmt"
+	"github.com/moqasem061-dot/dawa24/internal/shared/mapsurl"
 	"net/url"
 	"strings"
 
@@ -30,8 +31,10 @@ func (s *OrderShipment) BranchLocationURL() string {
 		(*s.CustomerBranchLatitude != 0 || *s.CustomerBranchLongitude != 0) {
 		return fmt.Sprintf("https://www.google.com/maps/dir/?api=1&destination=%.6f,%.6f", *s.CustomerBranchLatitude, *s.CustomerBranchLongitude)
 	}
-	if trimmed := strings.TrimSpace(s.CustomerBranchGoogleMapsURL); trimmed != "" {
-		return trimmed
+	// The link is tenant-supplied and shown to the supplier: only an https
+	// Google Maps URL is rendered (rows stored before validation included).
+	if cleaned := mapsurl.Clean(s.CustomerBranchGoogleMapsURL); cleaned != "" {
+		return cleaned
 	}
 	if trimmedAddr := strings.TrimSpace(s.CustomerBranchAddress); trimmedAddr != "" {
 		return "https://www.google.com/maps/search/?api=1&query=" + url.QueryEscape(trimmedAddr)

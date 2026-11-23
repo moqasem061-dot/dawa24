@@ -23,6 +23,8 @@ func TestSQLConsoleRunsWithoutSuperuserOrSecrets(t *testing.T) {
 		"MFA secrets":                  "SELECT * FROM identity.user_mfa LIMIT 1",
 		"payout account details":       "SELECT destination_details FROM billing.wallet_withdrawals LIMIT 1",
 		"write inside a SELECT":        "WITH x AS (DELETE FROM platform_admin.error_logs RETURNING 1) SELECT count(*) FROM x",
+		"role switch via set_config":   "SELECT set_config('role', session_user, true), count(*) FROM identity.user_mfa",
+		"role switch via U& name":      "SELECT U&\"set\005fconfig\"('role', session_user, true)",
 	}
 	for name, q := range refused {
 		res, err := repo.ExecuteSQL(ctx, nil, "test", q)

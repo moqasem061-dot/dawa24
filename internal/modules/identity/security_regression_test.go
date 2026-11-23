@@ -93,6 +93,37 @@ func TestAdminCannotTakeOverOwner(t *testing.T) {
 	}
 }
 
+// The staff role-assign UI uses AssignPlatformRole and CreateStaffUser; they
+// must apply the same owner guards as AdminAssignRole.
+func TestPlatformRolePathsKeepOwnerGuards(t *testing.T) {
+	ctx := context.Background()
+	svc, repo := newGuardTestService(t)
+	owner := seedUser(t, repo, "owner@example.com", RoleSuperAdmin)
+	admin := seedUser(t, repo, "admin@example.com", RoleAdmin)
+	other := seedUser(t, repo, "admin2@example.com", RoleAdmin)
+	pharmacist := seedUser(t, repo, "ph@example.com", RolePharmacy)
+
+	forbidden := func(name string, err error) {
+		t.Helper()
+		if apperr.KindOf(err) != apperr.KindForbidden {
+			t.Errorf("%s: got %v; want Forbidden", name, err)
+		}
+	}
+	forbidden("admin grants super_admin", svc.AssignPlatformRole(ctx, pharmacist.ID, RoleSuperAdmin, admin.ID))
+	forbidden("admin self-promotes", svc.AssignPlatformRole(ctx, admin.ID, RoleSuperAdmin, admin.ID))
+	forbidden("admin demotes owner", svc.AssignPlatformRole(ctx, owner.ID, RoleAdmin, admin.ID))
+	forbidden("admin changes another staff account", svc.AssignPlatformRole(ctx, other.ID, RoleAdmin, admin.ID))
+	_, err := svc.CreateStaffUser(ctx, StaffUserInput{Email: "new@example.com", Password: "SuperSecret123!", NameAr: "x", RoleKey: RoleSuperAdmin, ActorID: admin.ID})
+	forbidden("admin creates super_admin", err)
+
+	if err := svc.AssignPlatformRole(ctx, pharmacist.ID, RoleAdmin, owner.ID); err != nil {
+		t.Errorf("owner assigning admin: %v", err)
+	}
+	if _, err := svc.CreateStaffUser(ctx, StaffUserInput{Email: "mod@example.com", Password: "SuperSecret123!", NameAr: "x", RoleKey: RoleAdmin, ActorID: admin.ID}); err != nil {
+		t.Errorf("admin creating an admin-role staff user: %v", err)
+	}
+}
+
 // Recovery codes are stored hashed, still work once, and cannot be reused.
 func TestRecoveryCodesStoredHashedAndSingleUse(t *testing.T) {
 	ctx := context.Background()

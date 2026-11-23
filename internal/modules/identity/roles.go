@@ -170,6 +170,19 @@ func (s *Service) AssignPlatformRole(ctx context.Context, userID int64, key stri
 	if err != nil {
 		return err
 	}
+	// Same guards as AdminAssignRole: no self-promotion, only the owner may
+	// change a staff account, and only the owner may hand out the owner role.
+	if userID == actorID {
+		return apperr.Forbidden("identity.self_role_change", "You cannot change your own role.")
+	}
+	if err := s.guardPrivilegedTarget(ctx, userID, actorID); err != nil {
+		return err
+	}
+	if role.IsOwner || role.Key == RoleSuperAdmin {
+		if err := s.requireOwnerActor(ctx, actorID); err != nil {
+			return err
+		}
+	}
 	if err := s.repo.AdminAssignRole(ctx, userID, role.Key, actorID); err != nil {
 		return err
 	}
@@ -254,6 +267,12 @@ func (s *Service) CreateStaffUser(ctx context.Context, in StaffUserInput) (*User
 	if !role.IsStaff {
 		return nil, apperr.Validation("identity.role_not_staff",
 			i18n.TDefault("w4_mod.w4str_181_181"), nil)
+	}
+	// Creating a second owner is an owner-only action.
+	if role.IsOwner || role.Key == RoleSuperAdmin {
+		if err := s.requireOwnerActor(ctx, in.ActorID); err != nil {
+			return nil, err
+		}
 	}
 
 	hash, err := HashPassword(in.Password)

@@ -1,0 +1,1003 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dawa24 ERP API</title>
+<meta name="description" content="Reference for the Dawa24 ERP Integration API v1: authentication, products sync, sales and purchase orders, errors.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Tokens follow the shadcn/ui "zinc" theme. */
+:root{
+  --background:#ffffff; --foreground:#09090b;
+  --muted:#f4f4f5; --muted-foreground:#71717a;
+  --card:#ffffff; --border:#e4e4e7; --input:#e4e4e7; --ring:#a1a1aa;
+  --accent:#f4f4f5; --primary:#18181b; --primary-foreground:#fafafa;
+  --code-bg:#fafafa; --code-fg:#27272a;
+  --tok-key:#0f766e; --tok-str:#a16207; --tok-num:#1d4ed8; --tok-lit:#9333ea; --tok-com:#a1a1aa;
+  --get:#047857; --get-bg:#ecfdf5; --post:#1d4ed8; --post-bg:#eff6ff;
+  --warn:#b45309; --warn-bg:#fffbeb; --warn-border:#fde68a;
+  --info-bg:#f8fafc;
+  --radius:8px;
+  --sans:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,"Cascadia Code",Consolas,monospace;
+  --arabic:"IBM Plex Sans Arabic","Segoe UI",Tahoma,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --background:#09090b; --foreground:#fafafa;
+    --muted:#18181b; --muted-foreground:#a1a1aa;
+    --card:#09090b; --border:#27272a; --input:#27272a; --ring:#52525b;
+    --accent:#18181b; --primary:#fafafa; --primary-foreground:#18181b;
+    --code-bg:#111113; --code-fg:#e4e4e7;
+    --tok-key:#5eead4; --tok-str:#fcd34d; --tok-num:#93c5fd; --tok-lit:#d8b4fe; --tok-com:#52525b;
+    --get:#34d399; --get-bg:#052e22; --post:#93c5fd; --post-bg:#0c1a33;
+    --warn:#fbbf24; --warn-bg:#1c1505; --warn-border:#423006;
+    --info-bg:#0f0f12;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --background:#09090b; --foreground:#fafafa;
+  --muted:#18181b; --muted-foreground:#a1a1aa;
+  --card:#09090b; --border:#27272a; --input:#27272a; --ring:#52525b;
+  --accent:#18181b; --primary:#fafafa; --primary-foreground:#18181b;
+  --code-bg:#111113; --code-fg:#e4e4e7;
+  --tok-key:#5eead4; --tok-str:#fcd34d; --tok-num:#93c5fd; --tok-lit:#d8b4fe; --tok-com:#52525b;
+  --get:#34d399; --get-bg:#052e22; --post:#93c5fd; --post-bg:#0c1a33;
+  --warn:#fbbf24; --warn-bg:#1c1505; --warn-border:#423006;
+  --info-bg:#0f0f12;
+  color-scheme:dark;
+}
+
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--background);color:var(--foreground);font-family:var(--sans);font-size:15px;line-height:1.65;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-underline-offset:3px}
+code,pre,kbd{font-family:var(--mono);font-size:.86em}
+:not(pre)>code{background:var(--muted);border:1px solid var(--border);border-radius:5px;padding:.1em .35em;overflow-wrap:anywhere}
+td.name code,.chip code,.nav code{white-space:nowrap}
+.ar{font-family:var(--arabic);direction:rtl;unicode-bidi:isolate}
+h1,h2,h3,h4{line-height:1.25;letter-spacing:-.015em;margin:0}
+h1{font-size:30px;font-weight:700}
+h2{font-size:22px;font-weight:600;margin-bottom:12px}
+h3{font-size:16px;font-weight:600;margin:28px 0 10px}
+h4{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--muted-foreground);margin:22px 0 8px}
+p{margin:0 0 12px}
+ul,ol{margin:0 0 12px;padding-left:20px}
+li{margin:3px 0}
+hr{border:0;border-top:1px solid var(--border);margin:0}
+
+/* Header */
+.topbar{position:sticky;top:0;z-index:30;height:56px;display:flex;align-items:center;gap:12px;padding:0 16px;border-bottom:1px solid var(--border);background:color-mix(in srgb,var(--background) 88%,transparent);backdrop-filter:blur(8px)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;white-space:nowrap}
+.brand-mark{width:26px;height:26px;border-radius:6px;background:var(--primary);color:var(--primary-foreground);display:grid;place-items:center;font-size:12px;font-weight:700}
+.badge{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px;border:1px solid var(--border);border-radius:999px;font-size:12px;font-weight:500;color:var(--muted-foreground);white-space:nowrap}
+.topbar .spacer{flex:1}
+.base-url{display:flex;align-items:center;gap:8px}
+.base-url label{font-size:12px;color:var(--muted-foreground);white-space:nowrap}
+.input{height:34px;border:1px solid var(--input);border-radius:6px;background:var(--background);color:var(--foreground);padding:0 10px;font:inherit;font-size:13px;outline:none;min-width:0}
+.input:focus{border-color:var(--ring);box-shadow:0 0 0 3px color-mix(in srgb,var(--ring) 25%,transparent)}
+.base-url .input{width:240px;font-family:var(--mono);font-size:12px}
+.btn{height:34px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 10px;border:1px solid var(--border);border-radius:6px;background:var(--background);color:var(--foreground);font:inherit;font-size:13px;font-weight:500;cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--accent)}
+.btn svg{width:16px;height:16px}
+.icon-btn{width:34px;padding:0}
+.menu-btn{display:none}
+
+/* Shell */
+.shell{display:grid;grid-template-columns:272px minmax(0,1fr)}
+.sidebar{position:sticky;top:56px;height:calc(100vh - 56px);overflow-y:auto;border-right:1px solid var(--border);padding:16px 12px 40px}
+.sidebar .input{width:100%;margin-bottom:14px}
+.nav-group{margin-bottom:16px}
+.nav-title{font-size:12px;font-weight:600;color:var(--muted-foreground);padding:0 8px;margin-bottom:4px}
+.nav a{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:6px;text-decoration:none;font-size:13.5px;color:var(--muted-foreground)}
+.nav a:hover{background:var(--accent);color:var(--foreground)}
+.nav a.active{background:var(--accent);color:var(--foreground);font-weight:500}
+.nav a .m{font-family:var(--mono);font-size:10px;font-weight:600;width:34px;flex:none}
+.nav a .m.get{color:var(--get)} .nav a .m.post{color:var(--post)}
+.nav a .p{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+main{min-width:0}
+.section{padding:40px 40px;border-bottom:1px solid var(--border)}
+.section>.inner{max-width:1240px}
+.prose{max-width:720px}
+.lead{font-size:17px;color:var(--muted-foreground);max-width:720px}
+.muted{color:var(--muted-foreground)}
+.small{font-size:13px}
+
+/* Cards & callouts */
+.grid-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin:20px 0}
+.card{border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;background:var(--card)}
+.card .k{font-size:12px;color:var(--muted-foreground)}
+.card .v{font-weight:600;font-size:15px;margin-top:2px}
+.card .d{font-size:13px;color:var(--muted-foreground);margin-top:4px}
+.callout{border:1px solid var(--border);background:var(--info-bg);border-radius:var(--radius);padding:12px 14px;margin:14px 0;font-size:14px;max-width:760px}
+.callout.warn{background:var(--warn-bg);border-color:var(--warn-border)}
+.callout strong:first-child{display:block;margin-bottom:2px}
+.callout p:last-child,.callout ul:last-child{margin-bottom:0}
+
+/* Tables */
+.table-wrap{border:1px solid var(--border);border-radius:var(--radius);overflow-x:auto;margin:10px 0 16px}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{text-align:left;font-weight:500;color:var(--muted-foreground);background:var(--muted);padding:8px 12px;border-bottom:1px solid var(--border);white-space:nowrap}
+td{padding:9px 12px;border-bottom:1px solid var(--border);vertical-align:top}
+tr:last-child td{border-bottom:0}
+td.name{white-space:nowrap}
+td.name code{font-weight:500}
+.req{font-size:11px;font-weight:500;color:#dc2626;margin-left:6px}
+.opt{font-size:11px;color:var(--muted-foreground);margin-left:6px}
+.type{font-family:var(--mono);font-size:12px;color:var(--muted-foreground);white-space:nowrap}
+
+/* Method pills */
+.method{display:inline-flex;align-items:center;justify-content:center;height:22px;min-width:46px;padding:0 7px;border-radius:5px;font-family:var(--mono);font-size:11px;font-weight:600;letter-spacing:.02em}
+.method.get{color:var(--get);background:var(--get-bg)}
+.method.post{color:var(--post);background:var(--post-bg)}
+.status{display:inline-flex;align-items:center;height:20px;padding:0 6px;border-radius:4px;font-family:var(--mono);font-size:11.5px;font-weight:500;border:1px solid var(--border)}
+.status.s2{color:var(--get)} .status.s4{color:var(--warn)} .status.s5{color:#dc2626}
+
+/* Endpoints */
+.ep-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0 14px}
+.ep-path{font-family:var(--mono);font-size:15px;font-weight:500;word-break:break-all}
+.ep-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;align-items:start}
+.ep-code{position:sticky;top:76px;display:flex;flex-direction:column;gap:14px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.chip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px;border:1px solid var(--border);border-radius:6px;font-size:12px;background:var(--background)}
+.chip b{font-weight:500;color:var(--muted-foreground)}
+.chip code{background:none;border:0;padding:0}
+
+/* Code blocks */
+.codebox{border:1px solid var(--border);border-radius:var(--radius);background:var(--code-bg);overflow:hidden}
+.codebox-head{display:flex;align-items:center;gap:4px;padding:0 6px 0 12px;height:40px;border-bottom:1px solid var(--border)}
+.codebox-title{font-size:12.5px;font-weight:500;color:var(--muted-foreground);margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tabs{display:flex;gap:2px;background:var(--muted);border-radius:6px;padding:2px;min-width:0;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.codebox-head .codebox-title{flex:0 1 auto;min-width:40px}
+.tab{height:26px;padding:0 9px;border:0;border-radius:4px;background:transparent;color:var(--muted-foreground);font:inherit;font-size:12px;font-weight:500;cursor:pointer;white-space:nowrap}
+.tab[aria-selected="true"]{background:var(--background);color:var(--foreground);box-shadow:0 1px 2px rgb(0 0 0 / .08)}
+.copy{height:28px;width:28px;border:0;background:transparent;border-radius:5px;color:var(--muted-foreground);cursor:pointer;display:grid;place-items:center;flex:none}
+.copy:hover{background:var(--accent);color:var(--foreground)}
+.copy svg{width:15px;height:15px}
+pre{margin:0;padding:14px 16px;overflow:auto;max-height:520px;font-size:12.5px;line-height:1.6;color:var(--code-fg);tab-size:2}
+pre .k{color:var(--tok-key)} pre .s{color:var(--tok-str)} pre .n{color:var(--tok-num)} pre .l{color:var(--tok-lit)} pre .c{color:var(--tok-com)}
+.resp-note{font-size:12px;color:var(--muted-foreground);padding:8px 16px;border-top:1px solid var(--border)}
+
+/* Flow diagram */
+.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:16px 0;max-width:980px;counter-reset:step}
+.flow .step{border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px;position:relative;counter-increment:step}
+.flow .step::before{content:counter(step);position:absolute;top:12px;right:12px;width:20px;height:20px;border-radius:50%;background:var(--muted);color:var(--muted-foreground);font-size:11px;font-weight:600;display:grid;place-items:center}
+.flow .step .t{font-weight:600;font-size:13.5px;padding-right:24px}
+.flow .step .d{font-size:12.5px;color:var(--muted-foreground);margin-top:4px}
+.flow .step code{font-size:11px}
+
+/* Error filter */
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.toolbar .input{width:280px}
+.seg{display:flex;flex-wrap:wrap;gap:2px;background:var(--muted);border-radius:6px;padding:2px;max-width:100%}
+.toolbar .input{max-width:100%}
+.seg button{height:30px;padding:0 10px;border:0;border-radius:4px;background:transparent;color:var(--muted-foreground);font:inherit;font-size:12.5px;font-weight:500;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--background);color:var(--foreground);box-shadow:0 1px 2px rgb(0 0 0 / .08)}
+td.ar{text-align:right;min-width:220px}
+.empty{padding:20px;text-align:center;color:var(--muted-foreground);font-size:13px}
+
+footer{padding:28px 40px;color:var(--muted-foreground);font-size:13px}
+
+@media (max-width:1180px){
+  .ep-grid{grid-template-columns:minmax(0,1fr)}
+  .ep-code{position:static}
+}
+@media (max-width:900px){
+  .shell{grid-template-columns:minmax(0,1fr)}
+  .sidebar{position:fixed;left:0;top:56px;width:290px;max-width:85vw;z-index:25;background:var(--background);transform:translateX(-100%);transition:transform .2s ease}
+  body.nav-open .sidebar{transform:none;box-shadow:0 10px 30px rgb(0 0 0 / .15)}
+  .menu-btn{display:inline-flex}
+  .base-url label{display:none}
+  .base-url .input{width:170px}
+  .section{padding:28px 16px}
+  footer{padding:24px 16px}
+  .topbar .badge{display:none}
+}
+@media (max-width:520px){ .base-url{display:none} h1{font-size:25px} }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <button class="btn icon-btn menu-btn" id="menuBtn" aria-label="Open navigation">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+  </button>
+  <div class="brand"><span class="brand-mark">D</span>Dawa24 ERP API</div>
+  <span class="badge">v1.0.0</span>
+  <span class="badge">OpenAPI 3.1</span>
+  <div class="spacer"></div>
+  <div class="base-url">
+    <label for="baseUrl">Base URL</label>
+    <input id="baseUrl" class="input" spellcheck="false" value="http://localhost:8080">
+  </div>
+  <button class="btn icon-btn" id="themeBtn" aria-label="Toggle dark mode">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+  </button>
+</header>
+
+<div class="shell">
+  <aside class="sidebar" id="sidebar">
+    <input class="input" id="navSearch" placeholder="Filter…" aria-label="Filter navigation">
+    <nav class="nav" id="nav"></nav>
+  </aside>
+
+  <main id="main">
+    <!-- Introduction -->
+    <section class="section" id="introduction"><div class="inner">
+      <h1>Dawa24 ERP Integration API</h1>
+      <p class="lead" style="margin-top:10px">A machine-to-machine HTTP API that lets a supplier's or a pharmacy's ERP system (first consumer: Orgasoft) push products and stock, read orders, mark them imported, confirm or reject them, and place purchase orders.</p>
+      <div class="grid-cards">
+        <div class="card"><div class="k">Base path</div><div class="v"><code>/erp/v1</code></div><div class="d">Every endpoint below is relative to it.</div></div>
+        <div class="card"><div class="k">Authentication</div><div class="v">Bearer API key</div><div class="d"><code>Authorization: Bearer d24_live_…</code></div></div>
+        <div class="card"><div class="k">Format</div><div class="v">JSON, UTF-8</div><div class="d">Gzip request bodies accepted.</div></div>
+        <div class="card"><div class="k">Default rate limit</div><div class="v">600 req/min per key</div><div class="d">Adjustable per key, 10 to 6000.</div></div>
+      </div>
+      <div class="prose">
+        <p>A key belongs to exactly one organization and one integration. The organization is always taken from the key, never from the request, so a call only ever sees that organization's data.</p>
+        <p>Arabic is the platform's primary language: every human-readable message the API returns is a pair <code>{"ar": "…", "en": "…"}</code>. Show the <code>ar</code> text to Arabic users and log the <code>error.code</code>, which never changes.</p>
+        <p>The machine-readable contract is served at <a href="#ep-getOpenApi"><code>GET /erp/v1/openapi.yaml</code></a> and needs no key. A Postman collection that walks the whole journey ships next to this page as <code>dawa24-erp.postman_collection.json</code>.</p>
+      </div>
+    </div></section>
+
+    <!-- Quickstart -->
+    <section class="section" id="quickstart"><div class="inner">
+      <h2>Quickstart</h2>
+      <div class="ep-grid">
+        <div class="prose">
+          <h3 style="margin-top:0">1. Create a key</h3>
+          <p>The organization owner creates a key on the website under <code>/vendor/integrations</code> (suppliers) or <code>/customer/integrations</code> (pharmacies) → <em>New key</em>. Pick the scopes, the warehouse product uploads write to (suppliers), and for purchase keys the buying member.</p>
+          <div class="callout warn"><strong>The full key is shown once.</strong><p>Copy it into your secret store right away. Dawa24 keeps only a hash and the prefix; a lost key cannot be recovered, only rotated.</p></div>
+          <p>Key format: <code>d24_&lt;live|test&gt;_&lt;prefix&gt;_&lt;secret&gt;</code>.</p>
+          <h3>2. Check the key</h3>
+          <p>Call <a href="#ep-getHealth"><code>GET /health</code></a>. A <span class="status s2">200</span> confirms the base address and the key, and lists the scopes, warehouse and rate limit the key has.</p>
+          <h3>3. Run your sync loop</h3>
+          <p>Suppliers push product changes and poll sales orders. Pharmacies look up offers and place purchase orders. The typical flow is drawn below.</p>
+        </div>
+        <div class="ep-code" id="quickstartCode"></div>
+      </div>
+      <h3>Supplier integration loop</h3>
+      <div class="flow">
+        <div class="step"><div class="t">Push products</div><div class="d"><code>POST /products/sync</code> with changed items. Get a <code>syncId</code>.</div></div>
+        <div class="step"><div class="t">Check the sync</div><div class="d">Poll <code>GET /products/sync/{id}</code> until <code>completed</code>, then read failed items.</div></div>
+        <div class="step"><div class="t">Read new orders</div><div class="d"><code>GET /orders/sales?state=new</code>, following <code>X-Next-Cursor</code>.</div></div>
+        <div class="step"><div class="t">Acknowledge</div><div class="d"><code>POST /orders/sales/ack</code> with your ERP reference per order.</div></div>
+        <div class="step"><div class="t">Decide</div><div class="d"><code>POST /orders/sales/{n}/status</code> to confirm or reject.</div></div>
+      </div>
+      <h3>Pharmacy purchase loop</h3>
+      <div class="flow">
+        <div class="step"><div class="t">Find offers</div><div class="d"><code>GET /offers?barcode=…</code> gives <code>variantId</code> and price.</div></div>
+        <div class="step"><div class="t">Place the order</div><div class="d"><code>POST /orders/purchase</code> with a unique <code>externalReference</code>.</div></div>
+        <div class="step"><div class="t">Track it</div><div class="d"><code>GET /orders/purchase?state=changed</code> picks up status changes.</div></div>
+        <div class="step"><div class="t">Acknowledge</div><div class="d"><code>POST /orders/purchase/ack</code> clears the <code>new</code>/<code>changed</code> flag.</div></div>
+      </div>
+    </div></section>
+
+    <!-- Authentication -->
+    <section class="section" id="authentication"><div class="inner prose">
+      <h2>Authentication</h2>
+      <p>Send the key in the <code>Authorization</code> header on every call except <code>/openapi.yaml</code>:</p>
+      <div id="authCode" style="margin:12px 0 16px"></div>
+      <p>A key authenticates only when all of these hold. Otherwise the call fails before any work is done:</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Condition</th><th>Error when it fails</th><th>HTTP</th></tr></thead>
+        <tbody>
+          <tr><td>The header is present</td><td><code>ERP_AUTH_MISSING</code></td><td><span class="status s4">401</span></td></tr>
+          <tr><td>The prefix and secret match a key</td><td><code>ERP_AUTH_INVALID</code></td><td><span class="status s4">401</span></td></tr>
+          <tr><td>The key is not revoked</td><td><code>ERP_KEY_REVOKED</code></td><td><span class="status s4">401</span></td></tr>
+          <tr><td>The key has not expired</td><td><code>ERP_KEY_EXPIRED</code></td><td><span class="status s4">401</span></td></tr>
+          <tr><td>The organization is approved</td><td><code>ERP_ORG_NOT_APPROVED</code></td><td><span class="status s4">403</span></td></tr>
+          <tr><td>The integration is active (not paused)</td><td><code>ERP_INTEGRATION_PAUSED</code></td><td><span class="status s4">403</span></td></tr>
+          <tr><td>The key has the endpoint's scope</td><td><code>ERP_SCOPE_MISSING</code></td><td><span class="status s4">403</span></td></tr>
+          <tr><td>The organization is a supplier (supplier-only endpoints)</td><td><code>ERP_CAPABILITY_REQUIRED</code></td><td><span class="status s4">403</span></td></tr>
+        </tbody>
+      </table></div>
+      <div class="callout"><strong>When the platform switches the integration off</strong><p>Every <code>/erp/v1/*</code> call, including <code>/openapi.yaml</code>, returns <span class="status s5">503</span> <code>ERP_DISABLED</code> with <code>Retry-After: 300</code>, before the key is checked. Keys and synced data are untouched; retry later.</p></div>
+
+      <h3 id="scopes">Scopes</h3>
+      <p>Each key carries a set of scopes chosen when it is created. An endpoint that needs a scope the key lacks returns <code>ERP_SCOPE_MISSING</code> with <code>details.requiredScope</code>.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Scope</th><th>Allows</th><th>Default for</th></tr></thead>
+        <tbody>
+          <tr><td class="name"><code>erp.products.sync</code></td><td>Push product batches and read their results. Supplier keys only, and the key must have a warehouse.</td><td>Supplier</td></tr>
+          <tr><td class="name"><code>erp.orders.read</code></td><td>Read sales orders (suppliers) and purchase orders (both).</td><td>Supplier, Pharmacy</td></tr>
+          <tr><td class="name"><code>erp.orders.ack</code></td><td>Mark sales or purchase orders as imported.</td><td>Supplier, Pharmacy</td></tr>
+          <tr><td class="name"><code>erp.orders.decide</code></td><td>Confirm or reject a pending sales order.</td><td>Supplier</td></tr>
+          <tr><td class="name"><code>erp.po.create</code></td><td>Look up offers and create purchase orders. Needs a buying member on the key.</td><td>Pharmacy</td></tr>
+        </tbody>
+      </table></div>
+    </div></section>
+
+    <!-- Conventions -->
+    <section class="section" id="conventions"><div class="inner">
+      <h2>Conventions</h2>
+      <div class="ep-grid">
+        <div class="prose">
+          <h3 style="margin-top:0" id="envelope">Response envelope</h3>
+          <p>Most successful responses are wrapped: <code>{"status":"ok","requestId","data"}</code>. List endpoints that page with a cursor in the body also return <code>page</code>.</p>
+          <div class="callout warn"><strong>Order reads are not wrapped.</strong><p>Every order endpoint (<code>GET /orders/sales</code>, <code>GET /orders/purchase</code>, the single-order reads and the <code>POST /orders/purchase</code> reply) returns a <strong>bare</strong> JSON array or object, in the shape Orgasoft asked for. Errors on those endpoints still use the error envelope.</p></div>
+          <p>Every failure, on every endpoint, uses the error envelope. Branch on <code>error.code</code>, not on the message text and not on the HTTP status alone.</p>
+
+          <h3 id="request-id">Request id</h3>
+          <p>Every response carries <code>X-Request-ID</code>, repeated as <code>requestId</code> in enveloped bodies. It is 16 hex characters. You may send your own <code>X-Request-ID</code>; it is kept if it is 1–20 characters of <code>0-9 A-Z a-z _ -</code>, otherwise a new one is made. Log it and quote it when you contact support.</p>
+
+          <h3 id="money">Money and percentages</h3>
+          <ul>
+            <li>On output in enveloped responses, money is a decimal <strong>string</strong> with two decimals: <code>"125.50"</code>.</li>
+            <li>On order reads, money is a raw JSON <strong>number</strong> that keeps two decimals: <code>265.00</code>. Parse it as a decimal, not a float.</li>
+            <li>On input, a string or a JSON number is accepted. More than two decimals is <strong>rejected, never rounded</strong>.</li>
+            <li><code>discount</code> and <code>tax</code> are percentages from 0 to 100. <code>tax</code> is stored, not applied to order totals.</li>
+          </ul>
+
+          <h3 id="ids">Identifiers</h3>
+          <p>Every id Dawa24 returns is at most <strong>20 characters</strong> of <code>0-9 A-Z a-z _ -</code>. <code>syncId</code>, <code>variantId</code> and cursors are decimal numbers sent as strings. On order reads, <code>orderId</code>, <code>pharmacyCode</code> and item <code>code</code> are a JSON number when they are plain digits without a leading zero, a string otherwise, and <code>null</code> when empty.</p>
+
+          <h3 id="field-names">Field names on input</h3>
+          <p>Input accepts camelCase or PascalCase (the first letter's case is ignored): <code>externalProductCode</code> and <code>ExternalProductCode</code> are the same field. Output is always camelCase.</p>
+
+          <h3 id="dates">Dates</h3>
+          <p>Timestamps are RFC 3339 in UTC (<code>2026-11-07T10:15:30Z</code>). <code>expiryDate</code> is <code>YYYY-MM-DD</code>; a time part is accepted and ignored.</p>
+        </div>
+        <div class="ep-code" id="envelopeCode"></div>
+      </div>
+    </div></section>
+
+    <!-- Headers -->
+    <section class="section" id="headers"><div class="inner prose">
+      <h2>Headers</h2>
+      <h4>Request</h4>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Header</th><th>When</th><th>Notes</th></tr></thead>
+        <tbody>
+          <tr><td class="name"><code>Authorization</code></td><td>Always</td><td><code>Bearer &lt;key&gt;</code></td></tr>
+          <tr><td class="name"><code>Content-Type</code></td><td>POST</td><td>Must be <code>application/json</code>, otherwise <code>ERP_UNSUPPORTED_MEDIA</code> (415).</td></tr>
+          <tr><td class="name"><code>Content-Encoding</code></td><td>Optional</td><td><code>gzip</code> to send a compressed body. Recommended for large product batches.</td></tr>
+          <tr><td class="name"><code>Idempotency-Key</code></td><td>Optional, <code>POST /products/sync</code></td><td>Up to 100 characters. A retry with the same key returns the same <code>syncId</code>.</td></tr>
+          <tr><td class="name"><code>X-Request-ID</code></td><td>Optional</td><td>Your correlation id, 1–20 characters of <code>0-9 A-Z a-z _ -</code>.</td></tr>
+        </tbody>
+      </table></div>
+      <h4>Response</h4>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Header</th><th>Notes</th></tr></thead>
+        <tbody>
+          <tr><td class="name"><code>X-Request-ID</code></td><td>The request id. Always present.</td></tr>
+          <tr><td class="name"><code>X-RateLimit-Limit</code></td><td>The key's requests-per-minute limit.</td></tr>
+          <tr><td class="name"><code>X-RateLimit-Remaining</code></td><td>Requests left in the current window.</td></tr>
+          <tr><td class="name"><code>X-RateLimit-Reset</code></td><td>Seconds until the window resets.</td></tr>
+          <tr><td class="name"><code>Retry-After</code></td><td>Seconds to wait. Sent with <code>429</code> and <code>503</code>.</td></tr>
+          <tr><td class="name"><code>X-Next-Cursor</code></td><td>Order lists only: the cursor for the next page. Absent on the last page.</td></tr>
+        </tbody>
+      </table></div>
+    </div></section>
+
+    <!-- Pagination -->
+    <section class="section" id="pagination"><div class="inner">
+      <h2>Pagination and polling</h2>
+      <div class="ep-grid">
+        <div class="prose">
+          <p>Lists page with an opaque cursor. Pass the cursor you were given and nothing else changes: same filters, same limit.</p>
+          <ul>
+            <li><strong>Order lists</strong> return the next cursor in the <code>X-Next-Cursor</code> header. Default <code>limit</code> 100, maximum 500.</li>
+            <li><strong>Sync item results</strong> return it in the body as <code>page.nextCursor</code>. Default <code>limit</code> 1000, maximum 5000.</li>
+            <li>A missing header or a <code>null</code> <code>nextCursor</code> means you are on the last page.</li>
+            <li>A cursor that cannot be read returns <code>ERP_CURSOR_INVALID</code> (400). Start again without one.</li>
+          </ul>
+          <h3>Polling new orders</h3>
+          <p>Start each polling cycle <strong>without a cursor</strong> and with <code>state=new</code>. Page with the cursor inside that cycle only. The cursor is the id of the last row, so no order is skipped or repeated while you page.</p>
+          <p>Once you acknowledge an order it leaves <code>state=new</code>. If its status changes after that, it appears under <code>state=changed</code> until you acknowledge it again with the same reference.</p>
+          <div class="table-wrap"><table>
+            <thead><tr><th><code>state</code></th><th>Returns</th></tr></thead>
+            <tbody>
+              <tr><td class="name"><code>new</code> <span class="opt">default</span></td><td>Never acknowledged. An order that ended (cancelled, rejected, failed, returned, refunded) before you imported it is left out.</td></tr>
+              <tr><td class="name"><code>imported</code></td><td>Acknowledged and unchanged since.</td></tr>
+              <tr><td class="name"><code>changed</code></td><td>Its status changed after your acknowledgement.</td></tr>
+              <tr><td class="name"><code>all</code></td><td>Every order.</td></tr>
+            </tbody>
+          </table></div>
+        </div>
+        <div class="ep-code" id="pollingCode"></div>
+      </div>
+    </div></section>
+
+    <!-- Idempotency -->
+    <section class="section" id="idempotency"><div class="inner prose">
+      <h2>Retries and idempotency</h2>
+      <p>Every write is safe to retry when you follow these rules. Retry on network errors, <span class="status s5">500</span>, <span class="status s5">503</span> and <span class="status s4">429</span> with backoff; do not retry other 4xx responses unchanged.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Call</th><th>How retries are made safe</th><th>Conflict</th></tr></thead>
+        <tbody>
+          <tr><td class="name"><code>POST /products/sync</code></td><td>Send <code>Idempotency-Key</code>. The same key returns the original <code>syncId</code>.</td><td>Same key, different body → <code>ERP_IDEMPOTENCY_CONFLICT</code></td></tr>
+          <tr><td class="name"><code>POST /orders/*/ack</code></td><td>Naturally idempotent. The same reference returns <code>already_acknowledged</code>.</td><td>New reference for an acknowledged order → per-order <code>conflict</code></td></tr>
+          <tr><td class="name"><code>POST /orders/sales/{n}/status</code></td><td>Naturally idempotent. Repeating returns <code>already_confirmed</code> / <code>already_rejected</code>.</td><td>Opposite decision → <code>ERP_ORDER_STATE_CONFLICT</code></td></tr>
+          <tr><td class="name"><code>POST /orders/purchase</code></td><td><code>externalReference</code> is the idempotency key. A retry returns the original order with <span class="status s2">200</span>.</td><td>Same reference, different body → <code>ERP_IDEMPOTENCY_CONFLICT</code>; still running → <code>ERP_PO_IN_PROGRESS</code></td></tr>
+        </tbody>
+      </table></div>
+    </div></section>
+
+    <!-- Limits -->
+    <section class="section" id="limits"><div class="inner prose">
+      <h2>Rate limits and sizes</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Limit</th><th>Value</th><th>Error</th></tr></thead>
+        <tbody>
+          <tr><td>Requests per key</td><td>600 / minute by default (set per key, 10–6000)</td><td><code>ERP_RATE_LIMITED</code> 429</td></tr>
+          <tr><td>Product sync batches</td><td>6 / minute</td><td><code>ERP_RATE_LIMITED</code> 429</td></tr>
+          <tr><td>Items per product batch</td><td>50,000 (or the key's own lower limit)</td><td><code>ERP_BATCH_TOO_LARGE</code> 413</td></tr>
+          <tr><td>Request body</td><td>32 MiB after decompression</td><td><code>ERP_BODY_TOO_LARGE</code> 413</td></tr>
+          <tr><td>Orders per acknowledgement</td><td>500</td><td><code>ERP_VALIDATION</code> 422</td></tr>
+          <tr><td>Items per purchase order</td><td>200</td><td><code>ERP_VALIDATION</code> 422</td></tr>
+          <tr><td>Order page size</td><td>1–500 (default 100)</td><td><code>ERP_VALIDATION</code> 422</td></tr>
+          <tr><td>Sync items page size</td><td>1–5000 (default 1000)</td><td><code>ERP_VALIDATION</code> 422</td></tr>
+        </tbody>
+      </table></div>
+      <p>On <span class="status s4">429</span>, wait the number of seconds in <code>Retry-After</code> (also in <code>details.retryAfterSeconds</code>) before the next call.</p>
+      <h4>Data retention</h4>
+      <p>Call logs are kept 30 days, sync item results 7 days, sync batches 90 days. Order acknowledgements and item-code mappings are kept indefinitely. Read sync results within a week.</p>
+    </div></section>
+
+    <div id="endpoints"></div>
+
+    <!-- Errors -->
+    <section class="section" id="errors"><div class="inner">
+      <h2>Error codes</h2>
+      <p class="prose">Every failure returns the error envelope with a stable <code>error.code</code>. The <code>details</code> object carries the fields listed here. Codes with status <em>item</em> never fail a call; they appear on a single product inside <a href="#ep-getSyncItems">sync item results</a>.</p>
+      <div class="toolbar">
+        <input class="input" id="errSearch" placeholder="Search code or message…" aria-label="Search error codes">
+        <div class="seg" id="errSeg">
+          <button aria-pressed="true" data-g="all">All</button>
+          <button aria-pressed="false" data-g="auth">Auth</button>
+          <button aria-pressed="false" data-g="request">Request</button>
+          <button aria-pressed="false" data-g="sync">Products</button>
+          <button aria-pressed="false" data-g="item">Item results</button>
+          <button aria-pressed="false" data-g="order">Orders</button>
+          <button aria-pressed="false" data-g="po">Purchase</button>
+        </div>
+      </div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Code</th><th>Status</th><th>Meaning</th><th style="text-align:right">العربية</th><th>details</th></tr></thead>
+        <tbody id="errBody"></tbody>
+      </table></div>
+    </div></section>
+
+    <!-- Notes -->
+    <section class="section" id="open-items"><div class="inner prose">
+      <h2>Still being confirmed</h2>
+      <p>The API accepts these as documented. They are still being confirmed with Orgasoft and may change before go-live:</p>
+      <ul>
+        <li>The acknowledgement payload shape (an alternative <code>{order_number, orga_orderID}</code> form is accepted).</li>
+        <li><code>variantId</code> as the purchase-order item identity.</li>
+        <li><code>tax</code> as a percentage on products (the acknowledgement sample has <code>taxes</code> as an amount).</li>
+        <li>A quota caps what each buying pharmacy branch may take.</li>
+        <li>One external code is one sellable item per supplier.</li>
+        <li>Purchase order entries describe the ordering pharmacy; <code>pharmacyCity</code> uses the English city name.</li>
+      </ul>
+    </div></section>
+
+    <footer>Dawa24 ERP Integration API v1.0.0 · Generated from <code>internal/modules/erp/http/spec/openapi.yaml</code>. When this page and the OpenAPI document disagree, the OpenAPI document is correct.</footer>
+  </main>
+</div>
+
+<script>
+/* ---------- Data ---------- */
+const COPY_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+const CHECK_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+
+const ORDER_SALES={orderId:21845,status:"PENDING",total:1264.25,pharmacyId:1,pharmacyName:"Direct",pharmacyCode:263,pharmacyNumber:"01008042755",pharmacyCity:"Fayoum",pharmacyAddress:"الفيوم",items:[{code:100001,name:"سبيركودا 20 قرص",qty:1,price:"#265.00",discount:"#21.00"},{code:100005,name:"بروفن اى كونتور 30 مل",qty:3,price:"#385.00",discount:"#22.00"},{code:27220,name:"تشيكس جروي شراب للاطفال",qty:1,price:"#220.00",discount:"#30.00"}]};
+const ORDER_PURCHASE={orderId:21846,status:"CONFIRMED",total:209.35,pharmacyId:7,pharmacyName:"صيدلية الشفاء",pharmacyCode:null,pharmacyNumber:"01008042755",pharmacyCity:"Fayoum",pharmacyAddress:"الفيوم",items:[{code:100001,name:"سبيركودا 20 قرص",qty:1,price:"#265.00",discount:"#21.00"}]};
+
+const ORDER_FIELDS=[
+  ["orderId","integer | string",true,"The order number. Send it back as <code>orderNumber</code> on reads, acknowledgements and decisions."],
+  ["status","string",true,"Upper case. The supplier's shipment status on sales, the order status on purchase (e.g. <code>PENDING</code>, <code>CONFIRMED</code>)."],
+  ["total","number",true,"Item totals after discount, plus shipping. Two decimals."],
+  ["pharmacyId","integer",true,"The buyer organization id (0 when none)."],
+  ["pharmacyName","string",true,"Arabic name, else English."],
+  ["pharmacyCode","integer | string | null",true,"Sales: your customer code for this pharmacy, <code>null</code> when none is saved. Purchase: always <code>null</code>."],
+  ["pharmacyNumber","string",true,"The ordering branch's phone, else the organization's."],
+  ["pharmacyCity","string",true,"The branch city, English name, else Arabic, else empty."],
+  ["pharmacyAddress","string",true,"The branch address, else the organization's."],
+  ["items[].code","integer | string | null",true,"Sales: your product code from the sync. Purchase: the item code your ERP sent when it placed the order. <code>null</code> when the product was never linked."],
+  ["items[].name","string",true,"Arabic name, else English."],
+  ["items[].qty","integer",true,"Quantity ordered."],
+  ["items[].price","number",true,"Unit price <strong>before</strong> discount (the public price when there is one)."],
+  ["items[].discount","number",true,"Discount percentage between <code>price</code> and the unit price paid."]
+];
+
+const ORDER_LIST_PARAMS=[
+  ["state","query","string",false,"<code>new</code> (default), <code>imported</code>, <code>changed</code>, <code>all</code>. See <a href=\"#pagination\">polling</a>."],
+  ["from","query","date-time",false,"Orders created at or after this time."],
+  ["to","query","date-time",false,"Orders created before this time."],
+  ["cursor","query","string ≤20",false,"The <code>X-Next-Cursor</code> value from the previous page."],
+  ["limit","query","integer 1–500",false,"Page size. Default 100."]
+];
+
+const ERR_401={status:"error",requestId:"b41c0e7d5a2f4938",error:{code:"ERP_SCOPE_MISSING",message:{ar:"المفتاح لا يملك الصلاحية المطلوبة لهذه العملية.",en:"The key does not have the permission this call needs."},details:{requiredScope:"erp.orders.read"}}};
+
+const ENDPOINTS=[
+ {group:"Health",id:"getHealth",method:"GET",path:"/health",title:"Check the key",
+  desc:"<p>Returns the organization, integration, and what the key may do. Works with any valid key, whatever its scopes. Call it first to confirm the base address and the key, and to read the key's rate limit.</p><p><code>key.warehouse</code> is the warehouse product uploads write to; it is <code>null</code> for a key without one (a pharmacy key).</p>",
+  scope:null,who:"Any organization",
+  responseFields:[["data.apiVersion","string","API version, <code>\"1.0\"</code>."],["data.serverTime","date-time","Server clock in UTC. Use it to detect clock drift."],["data.organization","object","<code>id</code>, <code>name {ar,en}</code>, <code>type</code> (<code>vendor</code> | <code>customer</code>)."],["data.integration","object","<code>provider</code> (e.g. <code>orgasoft</code>) and <code>status</code>."],["data.key.prefix","string","The public part of the key."],["data.key.scopes","string[]","The scopes this key holds."],["data.key.warehouse","object | null","<code>{id, name}</code> or <code>null</code>."],["data.key.branch","object","<code>{id}</code> of the branch the key acts for."],["data.key.rateLimitPerMinute","integer","This key's request limit."],["data.key.expiresAt","date-time | null","When the key stops working, <code>null</code> for never."]],
+  responses:[{code:200,label:"OK",body:{status:"ok",requestId:"9f2c41d07a3b4e55",data:{apiVersion:"1.0",serverTime:"2026-11-07T10:15:30Z",organization:{id:4021,name:{ar:"مؤسسة النور للأدوية",en:"Al Nour Pharma"},type:"vendor"},integration:{provider:"orgasoft",status:"active"},key:{prefix:"k3m9x2pq",scopes:["erp.products.sync","erp.orders.read","erp.orders.ack","erp.orders.decide"],warehouse:{id:811,name:"المستودع الرئيسي"},branch:{id:977},rateLimitPerMinute:600,expiresAt:null}}}},{code:401,label:"Unauthorized",body:{status:"error",requestId:"a0c3e2d9b7f14a66",error:{code:"ERP_AUTH_INVALID",message:{ar:"مفتاح الواجهة غير صحيح.",en:"The API key is not valid."},details:{}}}}],
+  errors:["ERP_AUTH_MISSING","ERP_AUTH_INVALID","ERP_KEY_REVOKED","ERP_KEY_EXPIRED","ERP_ORG_NOT_APPROVED","ERP_INTEGRATION_PAUSED","ERP_RATE_LIMITED"]},
+
+ {group:"Health",id:"getOpenApi",method:"GET",path:"/openapi.yaml",title:"OpenAPI document",noAuth:true,
+  desc:"<p>The OpenAPI 3.1 contract as YAML. No key needed. Import it into Postman, Insomnia, or a code generator. Tests keep it in step with the mounted routes.</p>",
+  scope:null,who:"Public",
+  responses:[{code:200,label:"OK",raw:"openapi: 3.1.0\ninfo:\n  title: Dawa24 ERP Integration API\n  version: \"1.0.0\"\n…",lang:"yaml"}],
+  errors:["ERP_DISABLED"]},
+
+ {group:"Products",id:"syncProducts",method:"POST",path:"/products/sync",title:"Send a product batch",
+  desc:"<p>Accepts a batch of <strong>changed</strong> products and returns <span class=\"status s2\">202</span> at once with a <code>syncId</code>. Items are processed in the background, in the order received. Poll <a href=\"#ep-getSync\"><code>GET /products/sync/{syncId}</code></a> for progress.</p><ul><li>A product absent from the batch is left unchanged. You do not need to send the full catalogue.</li><li><code>stock: 0</code> shows the product as out of stock.</li><li>If a code appears twice, the last row wins and the earlier one gets <code>ERP_ITEM_SUPERSEDED</code>.</li><li>A bad product does not fail the call. It shows up in the item results with its own code (e.g. <code>ERP_ITEM_PRICE_PRECISION</code>).</li><li>Each item is matched to a Dawa24 product by your code, then barcode, then a name matcher. Items that cannot be settled go to the supplier's review screen as <code>needs_review</code>.</li></ul>",
+  scope:"erp.products.sync",who:"Suppliers only",
+  params:[["Idempotency-Key","header","string ≤100",false,"Makes a retry return the same <code>syncId</code>."],["Content-Encoding","header","gzip",false,"Send a gzip-compressed body."]],
+  bodyFields:[["clientBatchId","string ≤100",false,"Your own batch label, echoed back on the status call."],["items","array 1–50000",true,"The products."],["items[].externalProductCode","string | integer ≤64",true,"Your product code. One code is one sellable item. Aliases: <code>itemId</code>, <code>itemCode</code>, <code>productCode</code>, <code>code</code> (first non-empty wins, in that order)."],["items[].arName","string ≤200",true,"Arabic name as your system has it."],["items[].publicPrice","string | number",true,"Public price, at most 2 decimals."],["items[].stock","integer ≥0",true,"Available quantity in the key's warehouse."],["items[].barcode","string",false,"Digits only, up to 32. Improves matching."],["items[].discount","string | number 0–100",false,"Percent off the public price, at most 2 decimals."],["items[].tax","string | number 0–100",false,"Percent. Stored, not applied to totals."],["items[].expiryDate","string",false,"<code>YYYY-MM-DD</code>. A time part is ignored."],["items[].isQuota","boolean",false,"<code>true</code> with <code>quotaQuantity</code> sets a quota; <code>false</code> removes it; omitted leaves it unchanged."],["items[].quotaQuantity","integer >0",false,"The most any one buying pharmacy branch may ever take."],["items[].unit","string ≤40",false,"Optional. Ignored when absent."],["items[].manufacturer","string ≤120",false,"Optional. Ignored when absent."],["items[].batchNumber","string ≤60",false,"Optional. Ignored when absent."]],
+  body:{clientBatchId:"orga-2026-11-07T10:15",items:[{externalProductCode:"100245",arName:"بانادول اكسترا 24 قرص",barcode:"6221024000123",publicPrice:62.50,discount:12.5,tax:0,stock:340,expiryDate:"2027-09-30",isQuota:true,quotaQuantity:20},{externalProductCode:"100311",arName:"فيتامين د 50000 وحدة",publicPrice:95,stock:0}]},
+  extraHeaders:{"Idempotency-Key":"orga-2026-11-07T10:15"},
+  responseFields:[["data.syncId","string ≤20","Use it to poll status and item results."],["data.state","string","<code>queued</code> on acceptance."],["data.itemCount","integer","Items received."],["data.rejectedAtIntake","integer","Items refused while reading the batch."],["data.statusUrl","string","Path of the status call."]],
+  responses:[{code:202,label:"Accepted",body:{status:"ok",requestId:"4b1f9a6c22d34b10",data:{syncId:"4821",state:"queued",itemCount:2,rejectedAtIntake:0,statusUrl:"/erp/v1/products/sync/4821"}}},{code:413,label:"Too large",body:{status:"error",requestId:"0a77d3c9e1b24f60",error:{code:"ERP_BATCH_TOO_LARGE",message:{ar:"عدد الأصناف أكبر من الحد المسموح (50000 صنف في الدفعة).",en:"The batch has more items than allowed (50000 per batch)."},details:{limit:50000}}}},{code:409,label:"Conflict",body:{status:"error",requestId:"5d1e8a0b3c7f4e22",error:{code:"ERP_IDEMPOTENCY_CONFLICT",message:{ar:"استُخدم مفتاح منع التكرار نفسه مع محتوى مختلف.",en:"The same idempotency key was used with different content."},details:{}}}}],
+  note:"PascalCase input works the same: <code>{\"Items\":[{\"ExternalProductCode\":\"100245\",\"PublicPrice\":62.50,…}]}</code>.",
+  errors:["ERP_BATCH_EMPTY","ERP_BATCH_TOO_LARGE","ERP_BODY_TOO_LARGE","ERP_BAD_JSON","ERP_UNSUPPORTED_MEDIA","ERP_IDEMPOTENCY_CONFLICT","ERP_CAPABILITY_REQUIRED","ERP_SCOPE_MISSING","ERP_RATE_LIMITED"]},
+
+ {group:"Products",id:"getSync",method:"GET",path:"/products/sync/{syncId}",title:"Get a sync's state",
+  desc:"<p>The overall state of a batch: <code>queued</code> → <code>processing</code> → <code>completed</code> or <code>failed</code>. A <code>completed</code> sync can still contain failed items; check <code>counts.failed</code> and <code>counts.needsReview</code>, then read <a href=\"#ep-getSyncItems\">the item results</a>.</p><p>Poll every few seconds. Batches from one key are processed in the order they were accepted.</p>",
+  scope:"erp.products.sync",who:"Suppliers only",
+  params:[["syncId","path","string",true,"The decimal <code>syncId</code> from the 202 answer. The older UUID form is still accepted."]],
+  responseFields:[["data.state","string","<code>queued</code>, <code>processing</code>, <code>completed</code>, <code>failed</code>."],["data.clientBatchId","string | null","Your label, if sent."],["data.acceptedAt / startedAt / finishedAt","date-time | null","Progress timestamps."],["data.itemCount","integer","Items in the batch."],["data.counts","object","<code>created</code>, <code>updated</code>, <code>unchanged</code>, <code>needsReview</code>, <code>failed</code>."]],
+  responses:[{code:200,label:"OK",body:{status:"ok",requestId:"6c20ab98f1e14d07",data:{syncId:"4821",clientBatchId:"orga-2026-11-07T10:15",state:"completed",acceptedAt:"2026-11-07T10:15:31Z",startedAt:"2026-11-07T10:15:33Z",finishedAt:"2026-11-07T10:15:35Z",itemCount:2,counts:{created:1,updated:0,unchanged:0,needsReview:1,failed:0}}}},{code:404,label:"Not found",body:{status:"error",requestId:"2f7a9c1d3e5b4086",error:{code:"ERP_SYNC_NOT_FOUND",message:{ar:"لم يتم العثور على عملية المزامنة.",en:"The sync was not found."},details:{}}}}],
+  errors:["ERP_SYNC_NOT_FOUND","ERP_SCOPE_MISSING"]},
+
+ {group:"Products",id:"getSyncItems",method:"GET",path:"/products/sync/{syncId}/items",title:"Get per-item results",
+  desc:"<p>The result of each item, in the order you sent them (<code>position</code> is the 0-based index in <code>items</code>). Filter with <code>state=failed</code> to fetch only the rows to fix. Results are kept for 7 days.</p><div class=\"table-wrap\"><table><thead><tr><th>state</th><th>Meaning</th></tr></thead><tbody><tr><td><code>pending</code></td><td>Not processed yet.</td></tr><tr><td><code>created</code></td><td>Linked to a product and a new offer was created.</td></tr><tr><td><code>updated</code></td><td>Price, stock or other fields changed.</td></tr><tr><td><code>unchanged</code></td><td>Nothing changed, or the row was superseded later in the batch.</td></tr><tr><td><code>needs_review</code></td><td>The supplier must pick the right product on the website. Resent rows stay here until linked.</td></tr><tr><td><code>failed</code></td><td>Invalid data. Fix it and send the item again.</td></tr></tbody></table></div>",
+  scope:"erp.products.sync",who:"Suppliers only",
+  params:[["syncId","path","string",true,"The sync id."],["state","query","string",false,"<code>pending</code>, <code>created</code>, <code>updated</code>, <code>unchanged</code>, <code>needs_review</code>, <code>failed</code>."],["cursor","query","string ≤20",false,"<code>page.nextCursor</code> from the previous page."],["limit","query","integer 1–5000",false,"Page size. Default 1000."]],
+  responseFields:[["data[].position","integer","0-based index in the batch."],["data[].externalProductCode","string","Your code."],["data[].state","string","See the table."],["data[].code","string | null","An <a href=\"#errors\">item result code</a>, or <code>null</code>."],["data[].message","{ar,en} | null","Human-readable reason."],["page.nextCursor","string | null","Next page, or <code>null</code> on the last."],["page.limit","integer","The page size used."]],
+  responses:[{code:200,label:"OK",body:{status:"ok",requestId:"1e8d4f7a90b24c31",data:[{position:0,externalProductCode:"100245",state:"created",code:null,message:null},{position:1,externalProductCode:"100311",state:"needs_review",code:"ERP_ITEM_MATCH_REVIEW",message:{ar:"الصنف يحتاج مراجعة المورد لتحديد المنتج الصحيح.",en:"The item needs the supplier to pick the right product."}}],page:{nextCursor:null,limit:1000}}}],
+  errors:["ERP_SYNC_NOT_FOUND","ERP_CURSOR_INVALID","ERP_VALIDATION"]},
+
+ {group:"Sales orders",id:"listSalesOrders",method:"GET",path:"/orders/sales",title:"List sales orders",
+  desc:"<p>Orders your organization received, one entry per order (your own shipment of it: only your items). Returned as a <strong>bare JSON array</strong>; the next page is in the <code>X-Next-Cursor</code> header.</p><p><code>total</code> is the item totals after discount plus shipping. <code>pharmacyCode</code> is the customer code you use for that pharmacy, entered by the pharmacy at checkout; <code>null</code> when none is saved.</p>",
+  scope:"erp.orders.read",who:"Suppliers only",
+  params:ORDER_LIST_PARAMS,query:"?state=new&limit=100",
+  responseFields:ORDER_FIELDS,responseIsOrder:true,
+  responses:[{code:200,label:"OK",body:[ORDER_SALES],headers:"X-Next-Cursor: 21845"},{code:403,label:"Forbidden",body:ERR_401}],
+  errors:["ERP_CURSOR_INVALID","ERP_VALIDATION","ERP_SCOPE_MISSING","ERP_CAPABILITY_REQUIRED"]},
+
+ {group:"Sales orders",id:"getSalesOrder",method:"GET",path:"/orders/sales/{orderNumber}",title:"Get a sales order",
+  desc:"<p>One order as a <strong>bare object</strong>, in the same shape as the list entries.</p>",
+  scope:"erp.orders.read",who:"Suppliers only",
+  params:[["orderNumber","path","string ≤32",true,"The <code>orderId</code> from the list."]],
+  responseFields:ORDER_FIELDS,responseIsOrder:true,pathExample:{orderNumber:"21845"},
+  responses:[{code:200,label:"OK",body:ORDER_SALES},{code:404,label:"Not found",body:{status:"error",requestId:"c7e1a9d0f2b34c58",error:{code:"ERP_ORDER_NOT_FOUND",message:{ar:"الطلب غير موجود.",en:"The order was not found."},details:{}}}}],
+  errors:["ERP_ORDER_NOT_FOUND","ERP_SCOPE_MISSING"]},
+
+ {group:"Sales orders",id:"ackSalesOrders",method:"POST",path:"/orders/sales/ack",title:"Mark orders as imported",
+  desc:"<p>Tell Dawa24 which orders your ERP has imported, with your ERP's reference for each. Up to 500 per call. Acknowledged orders leave <code>state=new</code>.</p><ul><li>Repeating a call with the same references is safe: <code>already_acknowledged</code>. If the order changed since, this also clears its <code>changed</code> flag.</li><li>A <strong>different</strong> reference for an order already acknowledged is refused for that order only: <code>result: conflict</code>, <code>code: ERP_ACK_REFERENCE_CONFLICT</code>, with <code>existingReference</code> set.</li><li>An unknown order number returns <code>not_found</code> for that entry; the rest still apply.</li></ul><p>Also accepted, as an alternative shape: <code>{\"order_number\":\"10542\",\"orga_orderID\":\"ORGA-77123\",\"items\":[…]}</code> (<code>items</code> is ignored). <code>orderId</code> is accepted in place of <code>orderNumber</code>.</p>",
+  scope:"erp.orders.ack",who:"Suppliers",
+  bodyFields:[["orders","array 1–500",true,"Orders to acknowledge."],["orders[].orderNumber","string | integer",true,"The <code>orderId</code> you read. Alias: <code>orderId</code>."],["orders[].erpReference","string 1–100",true,"Your ERP's id for the imported order. Aliases: <code>erpOrderId</code>, <code>orgaOrderId</code>."]],
+  body:{orders:[{orderNumber:"10542",erpReference:"ORGA-77123"},{orderNumber:"10543",erpReference:"ORGA-77124"}]},
+  responseFields:[["data[].orderNumber","string","The order."],["data[].result","string","<code>acknowledged</code>, <code>already_acknowledged</code>, <code>not_found</code>, <code>conflict</code>."],["data[].code","string | null","<code>ERP_ACK_REFERENCE_CONFLICT</code> on conflict."],["data[].existingReference","string | null","The reference already stored, on conflict."]],
+  responses:[{code:200,label:"OK",body:{status:"ok",requestId:"7f3a6d2e0c1b4a85",data:[{orderNumber:"10542",result:"acknowledged",code:null,existingReference:null},{orderNumber:"10543",result:"not_found",code:null,existingReference:null}]}},{code:"200 ",label:"Conflict entry",body:{status:"ok",requestId:"3a9c0e2f7d1b4c64",data:[{orderNumber:"10542",result:"conflict",code:"ERP_ACK_REFERENCE_CONFLICT",existingReference:"ORGA-77123"}]}}],
+  errors:["ERP_VALIDATION","ERP_BAD_JSON","ERP_SCOPE_MISSING"]},
+
+ {group:"Sales orders",id:"decideSalesOrder",method:"POST",path:"/orders/sales/{orderNumber}/status",title:"Confirm or reject an order",
+  desc:"<p>Applies the same rules as a supplier acting on the website. Only <code>pending</code> orders can be decided.</p><ul><li><strong>Confirming</strong> a wallet-paid order charges the buyer's wallet (<code>ERP_WALLET_INSUFFICIENT</code> if it cannot cover it).</li><li><strong>Rejecting</strong> refunds it. The optional <code>reason</code> is shown to the buyer.</li><li>Repeating the same decision returns <code>already_confirmed</code> / <code>already_rejected</code> and changes nothing.</li><li><code>delivered</code> is refused with <code>ERP_DELIVERY_NOT_ALLOWED</code>: delivery needs the buyer's PIN on the website.</li><li>An order waiting on a price negotiation is handled on the website (<code>ERP_ORDER_NEGOTIATION_PENDING</code>).</li></ul>",
+  scope:"erp.orders.decide",who:"Suppliers only",
+  params:[["orderNumber","path","string ≤32",true,"The order to decide."]],
+  bodyFields:[["status","string",true,"<code>confirmed</code> or <code>rejected</code>. Anything else is <code>ERP_STATUS_NOT_ALLOWED</code>."],["reason","string ≤500",false,"Shown to the buyer and stored."]],
+  body:{status:"rejected",reason:"الصنف غير متوفر حالياً"},pathExample:{orderNumber:"10542"},
+  responseFields:[["data.orderNumber","string","The order."],["data.result","string","<code>confirmed</code>, <code>rejected</code>, <code>already_confirmed</code>, <code>already_rejected</code>."],["data.orderStatus","string","The order's status after the call."]],
+  responses:[{code:200,label:"OK",body:{status:"ok",requestId:"3c8e1f5a9d724b06",data:{orderNumber:"10542",result:"rejected",orderStatus:"rejected"}}},{code:409,label:"Conflict",body:{status:"error",requestId:"9b0d2e4f6a8c4e13",error:{code:"ERP_ORDER_STATE_CONFLICT",message:{ar:"حالة الطلب الحالية لا تسمح بهذا الإجراء (confirmed).",en:"The order's current status does not allow this (confirmed)."},details:{currentStatus:"confirmed"}}}},{code:403,label:"Forbidden",body:{status:"error",requestId:"4e6a8c0b2d1f4a97",error:{code:"ERP_DELIVERY_NOT_ALLOWED",message:{ar:"لا يمكن تسجيل التسليم من النظام لأنه يحتاج الرقم السري للمشتري.",en:"Delivery cannot be set from the ERP because it needs the buyer's PIN."},details:{}}}}],
+  errors:["ERP_ORDER_NOT_FOUND","ERP_ORDER_STATE_CONFLICT","ERP_ORDER_NEGOTIATION_PENDING","ERP_STATUS_NOT_ALLOWED","ERP_DELIVERY_NOT_ALLOWED","ERP_WALLET_INSUFFICIENT","ERP_SCOPE_MISSING"]},
+
+ {group:"Purchase orders",id:"listOffers",method:"GET",path:"/offers",title:"Find offers by barcode",
+  desc:"<p>Active supplier products that have stock for one barcode, cheapest first, at most 50. Use it to get the <code>variantId</code> you send when you create a purchase order.</p><p><code>unitPrice</code> is the price you will pay: the public price less the discount percentage. <code>supplier.linked</code> tells you whether your organization is already linked to that supplier; you can only buy from linked suppliers.</p>",
+  scope:"erp.po.create",who:"Pharmacies and suppliers",
+  params:[["barcode","query","string ≤32",true,"The product barcode."]],query:"?barcode=6221024000123",
+  responseFields:[["data[].variantId","string ≤20","Send it as <code>items[].variantId</code>."],["data[].supplier","object","<code>name {ar,en}</code>, <code>linked</code> (boolean)."],["data[].name","{ar,en}","Product name."],["data[].barcode","string","The barcode."],["data[].publicPrice","money string","Public price."],["data[].discountPercent","money string","Supplier discount %."],["data[].unitPrice","money string","Price after discount."],["data[].inStock","boolean","Has stock."]],
+  responses:[{code:200,label:"OK",body:{status:"ok",requestId:"0d9b7e5c3a1f4826",data:[{variantId:"91530",supplier:{name:{ar:"مؤسسة النور للأدوية",en:"Al Nour Pharma"},linked:true},name:{ar:"بانادول اكسترا 24 قرص",en:"Panadol Extra 24 tablets"},barcode:"6221024000123",publicPrice:"62.50",discountPercent:"12.50",unitPrice:"54.69",inStock:true}]}}],
+  errors:["ERP_VALIDATION","ERP_SCOPE_MISSING"]},
+
+ {group:"Purchase orders",id:"createPurchaseOrder",method:"POST",path:"/orders/purchase",title:"Create a purchase order",
+  desc:"<p>Places an order for the key's organization through the normal checkout. Prices are always Dawa24's.</p><ul><li><code>externalReference</code> is your unique id for this order and acts as the idempotency key. Retrying with it returns the original order with <span class=\"status s2\">200</span>; never a second one.</li><li><code>unitPrice</code> is an optional check. If sent and different, the whole order is refused with <code>ERP_PO_PRICE_MISMATCH</code> and the correct prices in <code>details.lines</code>; nothing is written.</li><li>Each supplier must already be linked to your organization. No account, link or customer is ever created by this call.</li><li>The key needs a buying member who is still active (<code>ERP_PO_BUYING_USER_MISSING</code>).</li><li>Wallet payment is not available through the API.</li><li><code>code</code> lets you store your own item code; every purchase read shows it back as <code>items[].code</code>.</li></ul>",
+  scope:"erp.po.create",who:"Pharmacies and suppliers",
+  bodyFields:[["externalReference","string 1–100",true,"Your unique order reference."],["notes","string ≤500",false,"Order notes."],["items","array 1–200",true,"Order lines. Earlier name <code>lines</code> still accepted."],["items[].variantId","string | integer ≤20",true,"From <a href=\"#ep-listOffers\"><code>GET /offers</code></a>."],["items[].qty","integer 1–100000",true,"Quantity. Alias: <code>quantity</code>."],["items[].unitPrice","string | number",false,"Your expected price; refused if it differs."],["items[].code","string | integer ≤64",false,"Your item code. Aliases: <code>itemId</code>, <code>itemCode</code>."]],
+  body:{externalReference:"ORGA-PO-2026-000451",notes:"توريد الأسبوع",items:[{variantId:"91530",qty:12,unitPrice:"48.00",code:100001}]},
+  responseFields:ORDER_FIELDS,responseIsOrder:true,
+  responses:[{code:201,label:"Created",body:ORDER_PURCHASE},{code:200,label:"Replay",body:ORDER_PURCHASE,note:"Same externalReference sent before: the original order is returned."},{code:409,label:"Price mismatch",body:{status:"error",requestId:"8e2d4c6a1f3b4097",error:{code:"ERP_PO_PRICE_MISMATCH",message:{ar:"السعر المرسل يختلف عن سعر دواء 24. السعر الصحيح موضح في التفاصيل.",en:"The price sent differs from Dawa24's. The correct price is in the details."},details:{lines:[{line:1,sentPrice:"48.00",correctPrice:"50.40"}]}}}},{code:422,label:"Not linked",body:{status:"error",requestId:"6b3f1d8e0a2c4795",error:{code:"ERP_PO_SUPPLIER_NOT_LINKED",message:{ar:"المورد في السطر 1 غير مرتبط بحساب منشأتك.",en:"The supplier on line 1 is not linked to your organization."},details:{line:1,supplierName:"Al Nour Pharma"}}}}],
+  note:"Line numbers in <code>details.line</code> and <code>details.field</code> (e.g. <code>items[1].code</code>) count from 1.",
+  errors:["ERP_PO_REFERENCE_REQUIRED","ERP_PO_BUYING_USER_MISSING","ERP_PO_ITEM_NOT_FOUND","ERP_PO_NO_ACTIVE_OFFER","ERP_PO_QUANTITY_INVALID","ERP_PO_PRICE_MISMATCH","ERP_PO_SUPPLIER_NOT_LINKED","ERP_PO_SELF_SUPPLY","ERP_PO_REFUSED","ERP_PO_IN_PROGRESS","ERP_PO_PAYMENT_NOT_SUPPORTED","ERP_IDEMPOTENCY_CONFLICT","ERP_VALIDATION"]},
+
+ {group:"Purchase orders",id:"listPurchaseOrders",method:"GET",path:"/orders/purchase",title:"List purchase orders",
+  desc:"<p>Orders your organization placed, one entry per order with the items of every supplier in it. Same <strong>bare array</strong> shape and paging as sales orders.</p><p>The <code>pharmacy*</code> fields describe your own ordering pharmacy, <code>pharmacyCode</code> is always <code>null</code>, and each item's <code>code</code> is the item code your ERP sent when it placed the order.</p>",
+  scope:"erp.orders.read",who:"Pharmacies and suppliers",
+  params:ORDER_LIST_PARAMS,query:"?state=changed",
+  responseFields:ORDER_FIELDS,responseIsOrder:true,
+  responses:[{code:200,label:"OK",body:[ORDER_PURCHASE]}],
+  errors:["ERP_CURSOR_INVALID","ERP_VALIDATION","ERP_SCOPE_MISSING"]},
+
+ {group:"Purchase orders",id:"getPurchaseOrder",method:"GET",path:"/orders/purchase/{orderNumber}",title:"Get a purchase order",
+  desc:"<p>One purchase order as a <strong>bare object</strong>, in the same shape as the list entries.</p>",
+  scope:"erp.orders.read",who:"Pharmacies and suppliers",
+  params:[["orderNumber","path","string ≤32",true,"The <code>orderId</code>."]],pathExample:{orderNumber:"21846"},
+  responseFields:ORDER_FIELDS,responseIsOrder:true,
+  responses:[{code:200,label:"OK",body:ORDER_PURCHASE},{code:404,label:"Not found",body:{status:"error",requestId:"d8f0b2a4c6e14a39",error:{code:"ERP_ORDER_NOT_FOUND",message:{ar:"الطلب غير موجود.",en:"The order was not found."},details:{}}}}],
+  errors:["ERP_ORDER_NOT_FOUND","ERP_SCOPE_MISSING"]},
+
+ {group:"Purchase orders",id:"ackPurchaseOrders",method:"POST",path:"/orders/purchase/ack",title:"Mark purchase orders as imported",
+  desc:"<p>Same behaviour, limits and per-order results as <a href=\"#ep-ackSalesOrders\">the sales acknowledgement</a>. Send the <code>orderId</code> you read as <code>orderNumber</code> (or as <code>orderId</code>).</p>",
+  scope:"erp.orders.ack",who:"Pharmacies and suppliers",
+  bodyFields:[["orders","array 1–500",true,"Orders to acknowledge."],["orders[].orderNumber","string | integer",true,"The order. Alias: <code>orderId</code>."],["orders[].erpReference","string 1–100",true,"Your ERP's id for it."]],
+  body:{orders:[{orderNumber:"20871",erpReference:"ORGA-PO-2026-000451"}]},
+  responseFields:[["data[].result","string","<code>acknowledged</code>, <code>already_acknowledged</code>, <code>not_found</code>, <code>conflict</code>."]],
+  responses:[{code:200,label:"OK",body:{status:"ok",requestId:"0d9e3b7c51a24f86",data:[{orderNumber:"20871",result:"acknowledged",code:null,existingReference:null}]}}],
+  errors:["ERP_VALIDATION","ERP_BAD_JSON","ERP_SCOPE_MISSING"]}
+];
+
+/* [code, status, group, en, ar, details] */
+const ERRORS=[
+ ["ERP_AUTH_MISSING",401,"auth","No API key was sent.","مفتاح الواجهة غير موجود في الطلب.",""],
+ ["ERP_AUTH_INVALID",401,"auth","The API key is not valid.","مفتاح الواجهة غير صحيح.",""],
+ ["ERP_KEY_REVOKED",401,"auth","This API key was revoked.","تم إلغاء هذا المفتاح.","revokedAt"],
+ ["ERP_KEY_EXPIRED",401,"auth","This API key has expired.","انتهت صلاحية هذا المفتاح.","expiredAt"],
+ ["ERP_ORG_NOT_APPROVED",403,"auth","The organization is not approved, so the key cannot be used.","المنشأة غير معتمدة حالياً ولا يمكن استخدام المفتاح.","organizationStatus"],
+ ["ERP_INTEGRATION_PAUSED",403,"auth","This integration is paused.","تم إيقاف هذا الربط مؤقتاً.","integrationStatus"],
+ ["ERP_SCOPE_MISSING",403,"auth","The key does not have the permission this call needs.","المفتاح لا يملك الصلاحية المطلوبة لهذه العملية.","requiredScope"],
+ ["ERP_CAPABILITY_REQUIRED",403,"auth","This call is available to suppliers only.","هذه العملية متاحة للمورّدين فقط.","organizationType"],
+ ["ERP_RATE_LIMITED",429,"request","Too many requests. Retry in N seconds.","تجاوزت الحد المسموح من الطلبات. أعد المحاولة بعد N ثانية.","retryAfterSeconds, limitPerMinute"],
+ ["ERP_DISABLED",503,"request","The integration API is switched off.","واجهة الربط غير مفعلة حالياً.",""],
+ ["ERP_BAD_JSON",400,"request","The request body could not be read as JSON.","تعذر قراءة محتوى الطلب.","position"],
+ ["ERP_UNSUPPORTED_MEDIA",415,"request","Content-Type must be application/json.","نوع المحتوى يجب أن يكون application/json.",""],
+ ["ERP_BODY_TOO_LARGE",413,"request","The request is larger than the limit (N MB).","حجم الطلب أكبر من الحد المسموح (N ميجابايت).","limitBytes"],
+ ["ERP_VALIDATION",422,"request","The request data is not valid.","بيانات الطلب غير صالحة.","fields"],
+ ["ERP_CURSOR_INVALID",400,"request","The page cursor is not valid. Start again without a cursor.","مؤشر الصفحات غير صالح. ابدأ من جديد بدون مؤشر.",""],
+ ["ERP_NOT_FOUND",404,"request","The requested item was not found.","العنصر المطلوب غير موجود.",""],
+ ["ERP_IDEMPOTENCY_CONFLICT",409,"request","The same idempotency key was used with different content.","استُخدم مفتاح منع التكرار نفسه مع محتوى مختلف.",""],
+ ["ERP_INTERNAL",500,"request","Something went wrong on our side. Quote the request id when you contact us.","حدث خطأ غير متوقع. اذكر مرجع الطلب عند التواصل معنا.",""],
+ ["ERP_UNAVAILABLE",503,"request","The service is temporarily unavailable. Try again shortly.","الخدمة غير متاحة مؤقتاً. أعد المحاولة بعد قليل.",""],
+ ["ERP_BATCH_EMPTY",422,"sync","The batch has no items.","الدفعة لا تحتوي على أصناف.",""],
+ ["ERP_BATCH_TOO_LARGE",413,"sync","The batch has more items than allowed (N per batch).","عدد الأصناف أكبر من الحد المسموح (N صنف في الدفعة).","limit"],
+ ["ERP_SYNC_NOT_FOUND",404,"sync","The sync was not found.","لم يتم العثور على عملية المزامنة.",""],
+ ["ERP_ITEM_CODE_REQUIRED","failed","item","The item code is required.","كود الصنف مطلوب.",""],
+ ["ERP_ITEM_NAME_REQUIRED","failed","item","The item name is required.","اسم الصنف مطلوب.",""],
+ ["ERP_ITEM_PRICE_INVALID","failed","item","The price is required and must be a non-negative number.","السعر مطلوب ويجب أن يكون رقماً غير سالب.",""],
+ ["ERP_ITEM_PRICE_PRECISION","failed","item","The price has more than two decimals and is not rounded.","السعر يحتوي على أكثر من خانتين عشريتين ولن يتم تقريبه.",""],
+ ["ERP_ITEM_STOCK_INVALID","failed","item","The stock is required and must be a whole number.","الرصيد مطلوب ويجب أن يكون عدداً صحيحاً.",""],
+ ["ERP_ITEM_STOCK_NEGATIVE","failed","item","The stock cannot be negative.","الرصيد لا يمكن أن يكون سالباً.",""],
+ ["ERP_ITEM_DISCOUNT_INVALID","failed","item","The discount must be a percentage from 0 to 100 with at most two decimals.","الخصم يجب أن يكون نسبة بين 0 و 100 بحد أقصى خانتين عشريتين.",""],
+ ["ERP_ITEM_TAX_INVALID","failed","item","The tax must be a percentage from 0 to 100 with at most two decimals.","الضريبة يجب أن تكون نسبة بين 0 و 100 بحد أقصى خانتين عشريتين.",""],
+ ["ERP_ITEM_QUOTA_INVALID","failed","item","The quota quantity must be a whole number above zero.","كمية الحصة يجب أن تكون عدداً صحيحاً أكبر من صفر.",""],
+ ["ERP_ITEM_EXPIRY_INVALID","failed","item","The expiry date is not valid. Use YYYY-MM-DD.","تاريخ الصلاحية غير صالح. استخدم الصيغة YYYY-MM-DD.",""],
+ ["ERP_ITEM_BARCODE_INVALID","failed","item","The barcode must be digits only, up to 32 long.","الباركود يجب أن يكون أرقاماً فقط وبطول لا يزيد عن 32.",""],
+ ["ERP_ITEM_SUPERSEDED","unchanged","item","Ignored because the same code appears later in the batch.","تم تجاهل هذا السطر لأن نفس الكود ظهر لاحقاً في الدفعة.",""],
+ ["ERP_ITEM_MATCH_REVIEW","needs_review","item","The item needs the supplier to pick the right product.","الصنف يحتاج مراجعة المورد لتحديد المنتج الصحيح.",""],
+ ["ERP_ITEM_BARCODE_CONFLICT","needs_review","item","The barcode belongs to more than one of the supplier's products.","الباركود مرتبط بأكثر من صنف لدى المورد.",""],
+ ["ERP_ITEM_DELETED_LINK","needs_review","item","The product linked to this code was deleted in Dawa24. (Kept for compatibility; no longer emitted.)","الصنف المرتبط بهذا الكود تم حذفه في دواء 24.",""],
+ ["ERP_ITEM_MATCHER_UNAVAILABLE","needs_review","item","Matching was unavailable; the item stays in review.","تعذر تشغيل المطابقة مؤقتاً وسيظل الصنف في المراجعة.",""],
+ ["ERP_ITEM_WRITE_FAILED","failed","item","The item could not be saved. Send it again in the next sync.","تعذر حفظ الصنف. أعد إرساله في المزامنة التالية.",""],
+ ["ERP_ORDER_NOT_FOUND",404,"order","The order was not found.","الطلب غير موجود.",""],
+ ["ERP_ORDER_STATE_CONFLICT",409,"order","The order's current status does not allow this.","حالة الطلب الحالية لا تسمح بهذا الإجراء.","currentStatus"],
+ ["ERP_ORDER_NEGOTIATION_PENDING",409,"order","The order awaits a price-negotiation decision, handled on the website.","الطلب بانتظار قرار التفاوض ويُعالج من الموقع.",""],
+ ["ERP_STATUS_NOT_ALLOWED",422,"order","That status is not allowed. Allowed: confirmed or rejected.","الحالة المطلوبة غير مسموحة. المسموح: confirmed أو rejected.","allowed"],
+ ["ERP_DELIVERY_NOT_ALLOWED",403,"order","Delivery cannot be set from the ERP because it needs the buyer's PIN.","لا يمكن تسجيل التسليم من النظام لأنه يحتاج الرقم السري للمشتري.",""],
+ ["ERP_WALLET_INSUFFICIENT",409,"order","The buyer's wallet cannot cover this order.","رصيد محفظة المشتري لا يكفي لتأكيد الطلب.","requiredAmount, availableAmount"],
+ ["ERP_ACK_REFERENCE_CONFLICT",409,"order","This order was already acknowledged with a different reference. Returned per order inside a 200.","هذا الطلب مؤكد الاستلام بمرجع مختلف.","existingReference"],
+ ["ERP_PO_REFERENCE_REQUIRED",422,"po","The unique request reference (externalReference) is required.","المرجع الفريد للطلب (externalReference) مطلوب.",""],
+ ["ERP_PO_BUYING_USER_MISSING",409,"po","The key has no buying user, or that user is no longer an active member.","لم يتم تحديد مستخدم الشراء للمفتاح أو لم يعد عضواً نشطاً.",""],
+ ["ERP_PO_ITEM_NOT_FOUND",422,"po","Line N refers to a product that does not exist.","الصنف رقم N غير موجود.","line, variantId"],
+ ["ERP_PO_NO_ACTIVE_OFFER",422,"po","Line N has no active offer.","لا يوجد عرض نشط للصنف رقم N.","line, variantId"],
+ ["ERP_PO_QUANTITY_INVALID",422,"po","The quantity on line N must be a positive whole number.","الكمية في السطر N يجب أن تكون عدداً صحيحاً موجباً.","line"],
+ ["ERP_PO_PRICE_MISMATCH",409,"po","The price sent differs from Dawa24's. The correct price is in the details.","السعر المرسل يختلف عن سعر دواء 24. السعر الصحيح موضح في التفاصيل.","lines[{line, sentPrice, correctPrice}]"],
+ ["ERP_PO_SUPPLIER_NOT_LINKED",422,"po","The supplier on line N is not linked to your organization.","المورد في السطر N غير مرتبط بحساب منشأتك.","line, supplierName"],
+ ["ERP_PO_SELF_SUPPLY",422,"po","You cannot buy from your own organization.","لا يمكن الشراء من منشأتك نفسها.",""],
+ ["ERP_PO_REFUSED",409,"po","The ordering rules refused the order (e.g. a quota is used up).","رفضت قواعد الشراء الطلب.","reason (e.g. quota.exhausted)"],
+ ["ERP_PO_IN_PROGRESS",409,"po","A purchase order with this reference is still being processed. Retry in a minute.","طلب الشراء بنفس المرجع قيد المعالجة. أعد المحاولة بعد دقيقة.",""],
+ ["ERP_PO_PAYMENT_NOT_SUPPORTED",409,"po","Wallet payment is not available through the integration API.","الدفع بالمحفظة غير متاح عبر واجهة الربط.",""],
+ ["ERP_CODE_TAKEN",409,"order","This customer code is already used by another customer of this supplier.","هذا الكود مستخدم لعميل آخر لدى هذا المورد.",""]
+];
+
+/* ---------- Helpers ---------- */
+const $=(s,r=document)=>r.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const KEY_PLACEHOLDER="d24_live_k3m9x2pq_••••••••";
+let baseUrl=$("#baseUrl").value.replace(/\/+$/,"");
+
+/* "#265.00" strings stand for raw JSON numbers that keep trailing zeros. */
+function toJSON(v){
+  return JSON.stringify(v,null,2).replace(/"#(-?\d+(?:\.\d+)?)"/g,"$1");
+}
+function hlJSON(src){
+  return esc(src).replace(/(&quot;(?:[^&]|&(?!quot;))*?&quot;)(\s*:)?|\b(true|false|null)\b|(-?\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b)/g,(m,str,colon,lit,num)=>{
+    if(str) return colon?`<span class="k">${str}</span>${colon}`:`<span class="s">${str}</span>`;
+    if(lit) return `<span class="l">${lit}</span>`;
+    return `<span class="n">${num}</span>`;
+  });
+}
+function hlShell(src){
+  return esc(src)
+    .replace(/(^|\s)(#[^\n]*)/g,'$1<span class="c">$2</span>')
+    .replace(/(&#39;|')([^']*)\1/g,'<span class="s">\'$2\'</span>')
+    .replace(/(&quot;[^\n]*?&quot;)/g,'<span class="s">$1</span>')
+    .replace(/(\s)(-[A-Za-z]|--[a-z-]+)/g,'$1<span class="k">$2</span>');
+}
+function hlCode(src,lang){
+  if(lang==="json") return hlJSON(src);
+  if(lang==="shell") return hlShell(src);
+  if(lang==="yaml") return esc(src).replace(/^(\s*)([\w-]+):/gm,'$1<span class="k">$2</span>:');
+  // js / python: strings, comments, keywords
+  return esc(src)
+    .replace(/(\/\/[^\n]*|#[^\n]*)/g,'<span class="c">$1</span>')
+    .replace(/(&quot;[^\n]*?&quot;|`[^`]*`|'[^'\n]*')/g,'<span class="s">$1</span>')
+    .replace(/\b(const|let|await|async|import|from|def|for|while|if|else|return|True|False|None|null|true|false)\b/g,'<span class="l">$1</span>');
+}
+
+function codebox({title,tabs,note}){
+  const id="cb"+Math.random().toString(36).slice(2,8);
+  const tabBtns=tabs.length>1?`<div class="tabs" role="tablist">${tabs.map((t,i)=>`<button class="tab" role="tab" aria-selected="${i===0}" data-i="${i}">${esc(t.label)}</button>`).join("")}</div>`:"";
+  const panes=tabs.map((t,i)=>`<div class="pane" data-i="${i}" ${i?'hidden':''}>${t.pre?`<div class="resp-note" style="border-top:0;border-bottom:1px solid var(--border);font-family:var(--mono)">${esc(t.pre)}</div>`:""}<pre><code>${hlCode(t.code,t.lang)}</code></pre>${t.note?`<div class="resp-note">${t.note}</div>`:""}</div>`).join("");
+  return `<div class="codebox" id="${id}"><div class="codebox-head"><span class="codebox-title">${title}</span>${tabBtns}<button class="copy" aria-label="Copy">${COPY_SVG}</button></div>${panes}${note?`<div class="resp-note">${note}</div>`:""}</div>`;
+}
+
+function fillPath(ep){
+  let p=ep.path;
+  const ex=Object.assign({syncId:"4821"},ep.pathExample||{});
+  p=p.replace(/\{(\w+)\}/g,(_,k)=>ex[k]||k);
+  return p+(ep.query||"");
+}
+function sampleCode(ep){
+  const url=`${baseUrl}/erp/v1${fillPath(ep)}`;
+  const body=ep.body?toJSON(ep.body):null;
+  const hdr=Object.assign({},ep.extraHeaders||{});
+  // curl
+  let c=`curl -X ${ep.method} "${url}"`;
+  if(!ep.noAuth) c+=` \\\n  -H "Authorization: Bearer $DAWA24_KEY"`;
+  if(body) c+=` \\\n  -H "Content-Type: application/json"`;
+  for(const [k,v] of Object.entries(hdr)) c+=` \\\n  -H "${k}: ${v}"`;
+  if(body) c+=` \\\n  -d '${body.replace(/\n\s*/g," ").replace(/'/g,"'\\''")}'`;
+  if(ep.responseIsOrder&&ep.method==="GET"&&!ep.path.includes("{")) c+=` \\\n  -D -   # print headers to see X-Next-Cursor`;
+  // js
+  const jsHeaders=[];
+  if(!ep.noAuth) jsHeaders.push(`    "Authorization": \`Bearer \${process.env.DAWA24_KEY}\``);
+  if(body) jsHeaders.push(`    "Content-Type": "application/json"`);
+  for(const [k,v] of Object.entries(hdr)) jsHeaders.push(`    "${k}": "${v}"`);
+  let js=`const res = await fetch("${url}", {\n  method: "${ep.method}",\n  headers: {\n${jsHeaders.join(",\n")}\n  }`;
+  if(body) js+=`,\n  body: JSON.stringify(${body.replace(/\n/g,"\n  ")})`;
+  js+=`\n});\n`;
+  if(ep.noAuth) js+=`const yaml = await res.text();`;
+  else if(ep.responseIsOrder&&ep.method==="GET"&&!ep.path.includes("{")) js+=`const orders = await res.json();          // bare array\nconst next = res.headers.get("X-Next-Cursor"); // null on last page`;
+  else js+=`const json = await res.json();\nif (!res.ok) throw new Error(json.error?.code ?? res.status);`;
+  // python
+  const pyHeaders=[];
+  if(!ep.noAuth) pyHeaders.push(`"Authorization": f"Bearer {os.environ['DAWA24_KEY']}"`);
+  for(const [k,v] of Object.entries(hdr)) pyHeaders.push(`"${k}": "${v}"`);
+  let py=`import os, requests\n\nres = requests.${ep.method.toLowerCase()}(\n    "${url}",\n    headers={${pyHeaders.join(", ")}},`;
+  if(body) py+=`\n    json=${body.replace(/\btrue\b/g,"True").replace(/\bfalse\b/g,"False").replace(/\bnull\b/g,"None").replace(/\n/g,"\n    ")},`;
+  py+=`\n    timeout=30,\n)\n`;
+  if(ep.noAuth) py+=`print(res.text)`;
+  else if(ep.responseIsOrder&&ep.method==="GET"&&!ep.path.includes("{")) py+=`orders = res.json()                     # bare list\nnext_cursor = res.headers.get("X-Next-Cursor")`;
+  else py+=`res.raise_for_status()\ndata = res.json()`;
+  return [{label:"cURL",lang:"shell",code:c},{label:"JavaScript",lang:"js",code:js},{label:"Python",lang:"py",code:py}];
+}
+
+function paramTable(rows){
+  return `<div class="table-wrap"><table><thead><tr><th>Name</th><th>In</th><th>Type</th><th>Description</th></tr></thead><tbody>${rows.map(([n,inn,t,req,d])=>`<tr><td class="name"><code>${n}</code>${req?'<span class="req">required</span>':''}</td><td class="muted">${inn}</td><td class="type">${esc(t)}</td><td>${d}</td></tr>`).join("")}</tbody></table></div>`;
+}
+function fieldTable(rows,withReq){
+  return `<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody>${rows.map(r=>{const [n,t,a,b]=r;const req=withReq?a:null;const d=withReq?b:a;return `<tr><td class="name"><code>${n}</code>${req===true?'<span class="req">required</span>':req===false?'<span class="opt">optional</span>':''}</td><td class="type">${esc(t)}</td><td>${d}</td></tr>`}).join("")}</tbody></table></div>`;
+}
+function statusClass(c){c=String(c).trim();return c[0]==="2"?"s2":c[0]==="5"?"s5":"s4"}
+
+/* ---------- Render endpoints ---------- */
+function renderEndpoints(){
+  const groups=[...new Set(ENDPOINTS.map(e=>e.group))];
+  let html="";
+  for(const g of groups){
+    const gid="g-"+g.toLowerCase().replace(/\s+/g,"-");
+    html+=`<section class="section" id="${gid}"><div class="inner"><h2 style="margin:0">${g}</h2></div></section>`;
+    for(const ep of ENDPOINTS.filter(e=>e.group===g)){
+      const m=ep.method.toLowerCase();
+      const errLinks=(ep.errors||[]).map(c=>`<code>${c}</code>`).join(" ");
+      const respTabs=ep.responses.map(r=>({label:`${String(r.code).trim()} ${r.label}`,lang:r.lang||"json",code:r.raw||toJSON(r.body),pre:r.headers,note:r.note}));
+      html+=`<section class="section endpoint" id="ep-${ep.id}" data-search="${esc((ep.method+" "+ep.path+" "+ep.title).toLowerCase())}"><div class="inner">
+        <div class="ep-grid">
+          <div>
+            <h2 style="margin-bottom:4px">${ep.title}</h2>
+            <div class="ep-head"><span class="method ${m}">${ep.method}</span><span class="ep-path">/erp/v1${ep.path.replace(/\{(\w+)\}/g,'<span class="muted">{$1}</span>')}</span></div>
+            <div class="chips">
+              <span class="chip"><b>Scope</b>${ep.scope?`<code>${ep.scope}</code>`:(ep.noAuth?"none, no key":"any valid key")}</span>
+              <span class="chip"><b>Callers</b>${ep.who}</span>
+            </div>
+            <div class="prose">${ep.desc}</div>
+            ${ep.params?`<h4>Parameters</h4>${paramTable(ep.params)}`:""}
+            ${ep.bodyFields?`<h4>Request body</h4>${fieldTable(ep.bodyFields,true)}`:""}
+            ${ep.responseFields?`<h4>Response ${ep.responseIsOrder?'(order object)':''}</h4>${fieldTable(ep.responseFields,false)}`:""}
+            ${errLinks?`<h4>Errors to handle</h4><p class="small" style="line-height:2">${errLinks}</p>`:""}
+            ${ep.note?`<p class="small muted">${ep.note}</p>`:""}
+          </div>
+          <div class="ep-code">
+            <div data-sample="${ep.id}">${codebox({title:"Request",tabs:sampleCode(ep)})}</div>
+            ${ep.body?codebox({title:"Request body",tabs:[{label:"JSON",lang:"json",code:toJSON(ep.body)}]}):""}
+            ${codebox({title:"Response",tabs:respTabs})}
+          </div>
+        </div>
+      </div></section>`;
+    }
+  }
+  $("#endpoints").innerHTML=html;
+}
+
+function renderStatic(){
+  $("#authCode").innerHTML=codebox({title:"Header",tabs:[{label:"HTTP",lang:"shell",code:`Authorization: Bearer ${KEY_PLACEHOLDER}`}]});
+  $("#quickstartCode").innerHTML=codebox({title:"First call",tabs:[{label:"cURL",lang:"shell",code:`export DAWA24_KEY="d24_live_…"\n\ncurl "${baseUrl}/erp/v1/health" \\\n  -H "Authorization: Bearer $DAWA24_KEY"`}],note:"A 200 with <code>data.key.scopes</code> means you are ready."});
+  $("#envelopeCode").innerHTML=
+    codebox({title:"Success",tabs:[{label:"JSON",lang:"json",code:toJSON({status:"ok",requestId:"4b1f9a6c22d34b10",data:{"…":"…"}})}]})+
+    codebox({title:"Error",tabs:[{label:"JSON",lang:"json",code:toJSON(ERR_401)}],note:"<code>error.details</code> is always an object; its fields depend on the code."})+
+    codebox({title:"Order read (bare)",tabs:[{label:"JSON",lang:"json",code:toJSON([{orderId:21845,status:"PENDING",total:1264.25,"…":"…"}])}]});
+  $("#pollingCode").innerHTML=codebox({title:"Polling loop",tabs:[
+    {label:"JavaScript",lang:"js",code:`async function pollNewSalesOrders(base, key) {
+  let cursor = null;          // every cycle starts without a cursor
+  do {
+    const url = new URL(base + "/erp/v1/orders/sales");
+    url.searchParams.set("state", "new");
+    url.searchParams.set("limit", "100");
+    if (cursor) url.searchParams.set("cursor", cursor);
+
+    const res = await fetch(url, { headers: { Authorization: "Bearer " + key } });
+    if (res.status === 429) {
+      await sleep(Number(res.headers.get("Retry-After")) * 1000);
+      continue;
+    }
+    if (!res.ok) throw new Error((await res.json()).error.code);
+
+    const orders = await res.json();          // bare array
+    const refs = [];
+    for (const o of orders) refs.push({ orderNumber: String(o.orderId), erpReference: await importIntoErp(o) });
+    if (refs.length) await ack(base, key, refs);
+
+    cursor = res.headers.get("X-Next-Cursor"); // null on the last page
+  } while (cursor);
+}`},
+    {label:"Python",lang:"py",code:`def poll_new_sales_orders(base, key):
+    cursor = None                     # every cycle starts without a cursor
+    while True:
+        params = {"state": "new", "limit": 100}
+        if cursor:
+            params["cursor"] = cursor
+        res = requests.get(f"{base}/erp/v1/orders/sales",
+                           headers={"Authorization": f"Bearer {key}"},
+                           params=params, timeout=30)
+        if res.status_code == 429:
+            time.sleep(int(res.headers["Retry-After"]))
+            continue
+        res.raise_for_status()
+
+        orders = res.json()           # bare list
+        refs = [{"orderNumber": str(o["orderId"]),
+                 "erpReference": import_into_erp(o)} for o in orders]
+        if refs:
+            ack(base, key, refs)
+
+        cursor = res.headers.get("X-Next-Cursor")
+        if not cursor:
+            break`}]});
+}
+
+function refreshSamples(){
+  for(const ep of ENDPOINTS){
+    const host=document.querySelector(`[data-sample="${ep.id}"]`);
+    if(host) host.innerHTML=codebox({title:"Request",tabs:sampleCode(ep)});
+  }
+  renderStatic();
+}
+
+/* ---------- Navigation ---------- */
+const NAV=[
+  {title:"Getting started",items:[["introduction","Introduction"],["quickstart","Quickstart"],["authentication","Authentication"],["scopes","Scopes"]]},
+  {title:"Concepts",items:[["conventions","Conventions"],["headers","Headers"],["pagination","Pagination & polling"],["idempotency","Retries & idempotency"],["limits","Rate limits & sizes"]]}
+];
+function renderNav(){
+  let h="";
+  for(const g of NAV) h+=`<div class="nav-group"><div class="nav-title">${g.title}</div>${g.items.map(([id,t])=>`<a href="#${id}" data-t="${t.toLowerCase()}"><span class="p">${t}</span></a>`).join("")}</div>`;
+  const groups=[...new Set(ENDPOINTS.map(e=>e.group))];
+  for(const g of groups){
+    h+=`<div class="nav-group"><div class="nav-title">${g}</div>${ENDPOINTS.filter(e=>e.group===g).map(e=>`<a href="#ep-${e.id}" data-t="${(e.method+" "+e.path+" "+e.title).toLowerCase()}" title="${e.method} ${e.path}"><span class="m ${e.method.toLowerCase()}">${e.method}</span><span class="p">${e.path}</span></a>`).join("")}</div>`;
+  }
+  h+=`<div class="nav-group"><div class="nav-title">Reference</div><a href="#errors" data-t="error codes"><span class="p">Error codes</span></a><a href="#open-items" data-t="still being confirmed"><span class="p">Still being confirmed</span></a></div>`;
+  $("#nav").innerHTML=h;
+}
+$("#navSearch").addEventListener("input",e=>{
+  const q=e.target.value.trim().toLowerCase();
+  document.querySelectorAll("#nav a").forEach(a=>{a.hidden=q&&!a.dataset.t.includes(q)});
+  document.querySelectorAll("#nav .nav-group").forEach(g=>{g.hidden=![...g.querySelectorAll("a")].some(a=>!a.hidden)});
+});
+
+function setupScrollSpy(){
+  const links=[...document.querySelectorAll("#nav a")];
+  const map=new Map(links.map(a=>[a.getAttribute("href").slice(1),a]));
+  const targets=[...map.keys()].map(id=>document.getElementById(id)).filter(Boolean);
+  const io=new IntersectionObserver(entries=>{
+    for(const en of entries){
+      if(en.isIntersecting){
+        links.forEach(l=>l.classList.remove("active"));
+        const a=map.get(en.target.id); if(a){a.classList.add("active");}
+      }
+    }
+  },{rootMargin:"-70px 0px -70% 0px"});
+  targets.forEach(t=>io.observe(t));
+}
+
+/* ---------- Errors table ---------- */
+let errGroup="all";
+function renderErrors(){
+  const q=$("#errSearch").value.trim().toLowerCase();
+  const rows=ERRORS.filter(([c,s,g,en,ar])=>(errGroup==="all"||g===errGroup)&&(!q||(c+" "+s+" "+en+" "+ar).toLowerCase().includes(q)));
+  $("#errBody").innerHTML=rows.length?rows.map(([c,s,g,en,ar,d])=>{
+    const st=typeof s==="number"?`<span class="status ${statusClass(s)}">${s}</span>`:`<span class="status">item: ${s}</span>`;
+    return `<tr id="err-${c}"><td class="name"><code>${c}</code></td><td>${st}</td><td>${esc(en)}</td><td class="ar">${esc(ar)}</td><td class="type">${esc(d)}</td></tr>`;
+  }).join(""):`<tr><td colspan="5" class="empty">No error code matches.</td></tr>`;
+}
+$("#errSearch").addEventListener("input",renderErrors);
+$("#errSeg").addEventListener("click",e=>{
+  const b=e.target.closest("button"); if(!b) return;
+  errGroup=b.dataset.g;
+  document.querySelectorAll("#errSeg button").forEach(x=>x.setAttribute("aria-pressed",x===b));
+  renderErrors();
+});
+
+/* ---------- Interactions ---------- */
+document.addEventListener("click",async e=>{
+  const tab=e.target.closest(".tab");
+  if(tab){
+    const box=tab.closest(".codebox");
+    box.querySelectorAll(".tab").forEach(t=>t.setAttribute("aria-selected",t===tab));
+    box.querySelectorAll(".pane").forEach(p=>p.hidden=p.dataset.i!==tab.dataset.i);
+    return;
+  }
+  const cp=e.target.closest(".copy");
+  if(cp){
+    const box=cp.closest(".codebox");
+    const pane=[...box.querySelectorAll(".pane")].find(p=>!p.hidden);
+    const text=pane.querySelector("pre").innerText;
+    try{await navigator.clipboard.writeText(text)}catch{const t=document.createElement("textarea");t.value=text;document.body.appendChild(t);t.select();document.execCommand("copy");t.remove()}
+    cp.innerHTML=CHECK_SVG; setTimeout(()=>cp.innerHTML=COPY_SVG,1400);
+    return;
+  }
+  if(e.target.closest("#nav a")) document.body.classList.remove("nav-open");
+});
+$("#menuBtn").addEventListener("click",()=>document.body.classList.toggle("nav-open"));
+$("#main").addEventListener("click",()=>document.body.classList.remove("nav-open"));
+
+$("#baseUrl").addEventListener("input",e=>{
+  baseUrl=(e.target.value.trim()||"http://localhost:8080").replace(/\/+$/,"");
+  try{localStorage.setItem("d24-erp-base",baseUrl)}catch{}
+  refreshSamples();
+});
+
+function applyTheme(t){
+  if(t) document.documentElement.dataset.theme=t; else delete document.documentElement.dataset.theme;
+}
+$("#themeBtn").addEventListener("click",()=>{
+  const cur=document.documentElement.dataset.theme||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");
+  const next=cur==="dark"?"light":"dark";
+  applyTheme(next);
+  try{localStorage.setItem("d24-erp-theme",next)}catch{}
+});
+
+/* ---------- Boot ---------- */
+try{const t=localStorage.getItem("d24-erp-theme"); if(t) applyTheme(t)}catch{}
+if(/^https?:$/.test(location.protocol)){baseUrl=location.origin;$("#baseUrl").value=baseUrl}
+try{const b=localStorage.getItem("d24-erp-base"); if(b){baseUrl=b;$("#baseUrl").value=b}}catch{}
+renderStatic();
+renderEndpoints();
+renderNav();
+renderErrors();
+setupScrollSpy();
+if(location.hash){const t=document.getElementById(location.hash.slice(1)); if(t) t.scrollIntoView()}
+</script>
+</body>
+</html>

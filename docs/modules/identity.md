@@ -107,3 +107,5 @@ its handler, the wallet debit (`DebitSessionPlanInTx`) and the purchase service 
   longer written by the password path, and the security upsert no longer touches it), and the
   read fallback in `identity/service.go`. The permission keys `billing.session_plan.*` remain.
 - **Not enforced.** `max_devices` is still not enforced anywhere. That is a separate ticket.
+
+**Behaviour change: staff role-assign paths keep the owner guards (security audit run 6).** `AssignPlatformRole` (the staff role-assign UI) now refuses self role changes, refuses changing another staff account unless the actor is the owner, and refuses granting `super_admin` unless the actor is the owner — the same rules `AdminAssignRole` already applied. `CreateStaffUser` refuses creating an owner account unless the actor is the owner.

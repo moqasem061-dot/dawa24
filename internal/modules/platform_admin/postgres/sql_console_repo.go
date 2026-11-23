@@ -73,6 +73,12 @@ func (r *Repository) ExecuteSQL(ctx context.Context, actorID *int64, actorName, 
 		"password_hash",
 		"session_token",
 		"verification_token",
+		// The console role is applied with SET LOCAL ROLE on a connection whose
+		// login role is a member of it, so set_config('role', ...) inside a
+		// SELECT could switch back to the wider login role. U&"..." identifiers
+		// could spell set_config without matching this list.
+		"set_config",
+		"u&",
 	}
 	for _, p := range prohibitedPatterns {
 		if strings.Contains(lower, p) {
@@ -149,6 +155,17 @@ func (r *Repository) ExecuteSQL(ctx context.Context, actorID *int64, actorName, 
 		}
 		if rows.Err() != nil && result.Error == "" {
 			result.Error = rows.Err().Error()
+		}
+		rows.Close()
+		// Backstop for the denylist: if the statement changed the effective role
+		// in any way the patterns missed, discard everything it returned.
+		var effective string
+		if err := tx.QueryRow(txCtx, "SELECT current_user").Scan(&effective); err != nil || effective != SQLConsoleRole {
+			result.Columns = []string{}
+			result.Rows = [][]any{}
+			result.Truncated = false
+			result.Error = "Security violation: the statement changed the console database role."
+			return nil
 		}
 		result.RowsAffected = int64(len(result.Rows))
 		return nil

@@ -90,10 +90,51 @@ func boolean(raw json.RawMessage) (*bool, error) {
 	return &b, nil
 }
 
+// decodeItemRows streams the items JSON array, counting entries before decoding
+// each one, and refuses with provider.ErrTooManyItems past maxItems (<= 0: no cap).
+func decodeItemRows(itemsRaw json.RawMessage, maxItems int) ([]map[string]json.RawMessage, error) {
+	dec := json.NewDecoder(bytes.NewReader(itemsRaw))
+	dec.UseNumber()
+	tok, err := dec.Token()
+	if err != nil {
+		return nil, fmt.Errorf("orgasoft: decode items: %w", err)
+	}
+	if tok == nil { // "items": null
+		return nil, nil
+	}
+	if d, ok := tok.(json.Delim); !ok || d != '[' {
+		return nil, fmt.Errorf("orgasoft: decode items: not an array")
+	}
+	var rows []map[string]json.RawMessage
+	for dec.More() {
+		if maxItems > 0 && len(rows) >= maxItems {
+			return nil, provider.ErrTooManyItems
+		}
+		var row map[string]json.RawMessage
+		if err := dec.Decode(&row); err != nil {
+			return nil, fmt.Errorf("orgasoft: decode items: %w", err)
+		}
+		rows = append(rows, row)
+	}
+	if _, err := dec.Token(); err != nil {
+		return nil, fmt.Errorf("orgasoft: decode items: %w", err)
+	}
+	return rows, nil
+}
+
 // DecodeProductBatch reads one product-sync payload: whatever key folds to
 // "items" carries the items; unknown keys at every level are ignored; every
 // money value stays a json.Number.
 func (o *Orgasoft) DecodeProductBatch(body []byte) (provider.Batch, error) {
+	return o.DecodeProductBatchLimit(body, 0)
+}
+
+// DecodeProductBatchLimit is DecodeProductBatch with an item cap: the items
+// array is streamed element by element and decoding stops with
+// provider.ErrTooManyItems as soon as it holds more than maxItems entries, so
+// a small compressed body cannot materialise millions of per-item maps.
+// maxItems <= 0 means no cap.
+func (o *Orgasoft) DecodeProductBatchLimit(body []byte, maxItems int) (provider.Batch, error) {
 	dec := json.NewDecoder(bytes.NewReader(body))
 	dec.UseNumber()
 	var top map[string]json.RawMessage
@@ -121,9 +162,9 @@ func (o *Orgasoft) DecodeProductBatch(body []byte) (provider.Batch, error) {
 	if len(itemsRaw) == 0 {
 		return batch, nil
 	}
-	var rows []map[string]json.RawMessage
-	if err := json.Unmarshal(itemsRaw, &rows); err != nil {
-		return provider.Batch{}, fmt.Errorf("orgasoft: decode items: %w", err)
+	rows, err := decodeItemRows(itemsRaw, maxItems)
+	if err != nil {
+		return provider.Batch{}, err
 	}
 	batch.Items = make([]provider.RawItem, 0, len(rows))
 	// Folded lookup: variant spelling -> canonical wire name.

@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"fmt"
+	"github.com/moqasem061-dot/dawa24/internal/shared/mapsurl"
 	"net/http"
 	"strconv"
 	"strings"
@@ -121,7 +122,7 @@ func (h *UIHandler) AdminBranchNewSubmit(w http.ResponseWriter, r *http.Request)
 	address := strings.TrimSpace(r.PostFormValue("address"))
 	phone := strings.TrimSpace(r.PostFormValue("phone"))
 	operatingHours := strings.TrimSpace(r.PostFormValue("operating_hours"))
-	gmaps := strings.TrimSpace(r.PostFormValue("google_maps_url"))
+	gmaps := mapsurl.Clean(r.PostFormValue("google_maps_url")) // https Google Maps links only
 	isMain := r.PostFormValue("is_main") == "true" || r.PostFormValue("is_main") == "on" || r.PostFormValue("is_main") == "1"
 	hasColdStorage := r.PostFormValue("has_cold_storage") == "true" || r.PostFormValue("has_cold_storage") == "on" || r.PostFormValue("has_cold_storage") == "1"
 
@@ -244,7 +245,7 @@ func (h *UIHandler) AdminBranchEditSubmit(w http.ResponseWriter, r *http.Request
 		phone = existing.Phone
 	}
 	operatingHours := strings.TrimSpace(r.PostFormValue("operating_hours"))
-	gmaps := strings.TrimSpace(r.PostFormValue("google_maps_url"))
+	gmaps := mapsurl.Clean(r.PostFormValue("google_maps_url")) // https Google Maps links only
 	status := strings.TrimSpace(r.PostFormValue("status"))
 	if status == "" {
 		status = existing.Status

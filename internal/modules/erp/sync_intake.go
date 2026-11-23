@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
@@ -79,7 +80,18 @@ func (s *Service) AcceptBatch(ctx context.Context, p Principal, body []byte, ide
 	if !ok {
 		return Accepted{}, NewError("ERP_UNAVAILABLE", 503, nil)
 	}
-	batch, err := dec.DecodeProductBatch(body)
+	// Enforce the item cap while decoding, not after: a compressed body can
+	// expand into millions of items whose per-item state would exhaust memory.
+	var batch provider.Batch
+	var err error
+	if ld, limited := dec.(provider.LimitedDecoder); limited {
+		batch, err = ld.DecodeProductBatchLimit(body, p.MaxBatchItems)
+	} else {
+		batch, err = dec.DecodeProductBatch(body)
+	}
+	if errors.Is(err, provider.ErrTooManyItems) {
+		return Accepted{}, NewError("ERP_BATCH_TOO_LARGE", 413, map[string]any{"limit": p.MaxBatchItems})
+	}
 	if err != nil {
 		return Accepted{}, NewError("ERP_BAD_JSON", 400, nil)
 	}
