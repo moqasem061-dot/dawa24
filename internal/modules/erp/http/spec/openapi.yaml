@@ -32,6 +32,7 @@ tags:
   - name: Products
   - name: Sales orders
   - name: Purchase orders
+  - name: Smart orders
 paths:
   /health:
     get:
@@ -155,7 +156,7 @@ paths:
       tags: [Products]
       operationId: getSync
       summary: Overall state of a sync
-      description: "Scope: `erp.products.sync`. `state` is queued, processing, completed or failed. A completed sync can still contain failed items."
+      description: "Scope: `erp.products.sync`. `state` is queued, processing, completed or failed. A completed sync can still contain failed items. `results` lists every product: the first 100 rows of each group (linked, needsReview, failed) with the total `count`, a `more` flag and the `next` URL for the full list. While the batch is still queued or processing it holds what exists so far."
       parameters:
         - { $ref: "#/components/parameters/SyncId" }
       responses:
@@ -176,15 +177,48 @@ paths:
                   finishedAt: "2026-11-07T10:15:35Z"
                   itemCount: 2
                   counts: { created: 1, updated: 0, unchanged: 0, needsReview: 1, failed: 0 }
+                  results:
+                    linked:
+                      count: 1
+                      items:
+                        - position: 0
+                          externalProductCode: "100245"
+                          state: created
+                          linked: true
+                          dawa24VariantId: 91530
+                          productName: { ar: "بانادول اكسترا 24 قرص", en: "Panadol Extra 24 tablets" }
+                          code: null
+                          message: null
+                      more: false
+                      next: /erp/v1/products/sync/4821/items?state=linked
+                    needsReview:
+                      count: 1
+                      items:
+                        - position: 1
+                          externalProductCode: "100311"
+                          state: needs_review
+                          linked: false
+                          dawa24VariantId: null
+                          productName: null
+                          code: ERP_ITEM_MATCH_REVIEW
+                          message: { ar: "الصنف يحتاج مراجعة المورد لتحديد المنتج الصحيح.", en: "The item needs the supplier to pick the right product." }
+                      more: false
+                      next: /erp/v1/products/sync/4821/items?state=needs_review
+                    failed:
+                      count: 0
+                      items: []
+                      more: false
+                      next: /erp/v1/products/sync/4821/items?state=failed
         "404": { $ref: "#/components/responses/Error" }
   /products/sync/{syncId}/items:
     get:
       tags: [Products]
       operationId: getSyncItems
       summary: Per-item results of a sync
+      description: "Scope: `erp.products.sync`. Every product of the batch, in the order sent. Each row says whether it is `linked` to a Dawa24 product and which one (`dawa24VariantId`, `productName`). `state=linked` returns created, updated and unchanged rows together. An unknown `state` is refused with `ERP_VALIDATION` (`details.fields` is `[state]`)."
       parameters:
         - { $ref: "#/components/parameters/SyncId" }
-        - { name: state, in: query, schema: { type: string, enum: [pending, created, updated, unchanged, needs_review, failed] } }
+        - { name: state, in: query, schema: { type: string, enum: [pending, created, updated, unchanged, needs_review, failed, linked] }, description: "linked = created, updated and unchanged together." }
         - { $ref: "#/components/parameters/Cursor" }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 5000, default: 1000 } }
       responses:
@@ -197,14 +231,18 @@ paths:
                 status: ok
                 requestId: 1e8d4f7a90b24c31
                 data:
-                  - { position: 0, externalProductCode: "100245", state: created, code: null, message: null }
+                  - { position: 0, externalProductCode: "100245", state: created, linked: true, dawa24VariantId: 91530, productName: { ar: "بانادول اكسترا 24 قرص", en: "Panadol Extra 24 tablets" }, code: null, message: null }
                   - position: 1
                     externalProductCode: "100311"
                     state: needs_review
+                    linked: false
+                    dawa24VariantId: null
+                    productName: null
                     code: ERP_ITEM_MATCH_REVIEW
                     message: { ar: "الصنف يحتاج مراجعة المورد لتحديد المنتج الصحيح.", en: "The item needs the supplier to pick the right product." }
                 page: { nextCursor: null, limit: 1000 }
         "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
   /orders/sales:
     get:
       tags: [Sales orders]
@@ -481,6 +519,98 @@ paths:
                 requestId: 0d9e3b7c51a24f86
                 data:
                   - { orderNumber: "20871", result: acknowledged, code: null, existingReference: null }
+  /smart-orders:
+    post:
+      tags: [Smart orders]
+      operationId: createSmartOrder
+      summary: Create a smart-order draft from a product list
+      description: |
+        Scope: `erp.smartorder.write` (not in the default scopes: the owner ticks it when creating the key). Pharmacy keys only, and the key needs a buying user and a receiving branch. The organization needs smart-order access.
+
+        Dawa24 builds the file from your list and creates a smart order (طلب ذكي) parked at the column-mapping step. Nothing is matched and nothing is ordered. The user opens `continueUrl` (or Smart order history, then Continue), confirms the columns and carries on exactly as with an uploaded file.
+
+        `reference` is your idempotency key. The same `reference` with the same body returns the original draft (HTTP 200); with a different body it is `ERP_IDEMPOTENCY_CONFLICT` (409). Each item needs at least one of `productName`, `barcode`, `sku` and a whole `quantity` from 1 to 100000. A request holds 1 to 5000 items.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SmartOrderRequest" }
+            example:
+              reference: PLUGIN-2026-000123
+              name: "طلب الأسبوع"
+              items:
+                - { productName: "Panadol Extra 24 tab", barcode: "6221024000123", sku: PX24, quantity: 3 }
+                - { productName: "أوجمنتين 1 جم 14 قرص", barcode: "6221024000456", quantity: 12 }
+                - { productName: "Cataflam 50 mg 20 tab", sku: CF50, quantity: 6 }
+      responses:
+        "201":
+          description: Draft created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SmartOrderResponse" }
+              example:
+                status: ok
+                requestId: 4b7e2d90c1a84f63
+                data:
+                  smartOrderId: "0b0f9c1e-0000-4000-8000-000000000001"
+                  runNumber: SO-2026-000012
+                  state: draft
+                  step: 2
+                  itemCount: 3
+                  continueUrl: https://dawa24.example/customer/smart-order/0b0f9c1e-0000-4000-8000-000000000001/mapping
+                  createdAt: "2026-11-24T09:30:00Z"
+        "200":
+          description: Same `reference` and same body sent before. The original draft is returned, nothing new is created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SmartOrderResponse" }
+              example:
+                status: ok
+                requestId: 7c19a3e5d2b04861
+                data:
+                  smartOrderId: "0b0f9c1e-0000-4000-8000-000000000001"
+                  runNumber: SO-2026-000012
+                  state: draft
+                  step: 2
+                  itemCount: 3
+                  continueUrl: https://dawa24.example/customer/smart-order/0b0f9c1e-0000-4000-8000-000000000001/mapping
+                  createdAt: "2026-11-24T09:30:00Z"
+        "403":
+          description: "The key lacks the scope (`ERP_SCOPE_MISSING`), or it cannot create a smart order (`ERP_SMART_ORDER_NOT_ALLOWED`). `details.reason` is one of buying_user_or_branch, buying_user_inactive, user_permission, branch_unusable, branch_no_location, branch_no_institutional_works."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+              example:
+                status: error
+                requestId: 2f6a8c41b9d3470e
+                error:
+                  code: ERP_SMART_ORDER_NOT_ALLOWED
+                  message: { ar: "هذا المفتاح لا يستطيع إنشاء طلب ذكي: يلزم مستخدم شراء وفرع استلام صالحان وصلاحية الطلب الذكي للمنشأة.", en: "This key cannot create a smart order: it needs a valid buying user and receiving branch, and the organization needs smart-order access." }
+                  details: { reason: buying_user_or_branch }
+        "409":
+          description: "`ERP_IDEMPOTENCY_CONFLICT`: the same `reference` came with a different body. `ERP_SMART_ORDER_IN_PROGRESS`: a request with this `reference` is still being processed; retry in a minute."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+              example:
+                status: error
+                requestId: 9d3b5e7a1c0f4285
+                error:
+                  code: ERP_SMART_ORDER_IN_PROGRESS
+                  message: { ar: "طلب ذكي بنفس المرجع قيد الإنشاء. أعد المحاولة بعد دقيقة.", en: "A smart order with this reference is still being created. Retry in a minute." }
+        "422":
+          description: "`ERP_VALIDATION` (`details.fields` is `[reference]` or `[name]`), `ERP_SMART_ORDER_EMPTY`, `ERP_SMART_ORDER_TOO_MANY` (`details.limit` 5000) or `ERP_SMART_ORDER_ITEM_INVALID` (`details.item` is the 1-based position, `details.fields` the bad fields)."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+              example:
+                status: error
+                requestId: 5a1d7c93e8b24f06
+                error:
+                  code: ERP_SMART_ORDER_ITEM_INVALID
+                  message: { ar: "الصنف رقم 2 غير صالح: أرسل اسماً أو باركوداً أو كوداً، وكمية عددها صحيح بين 1 و 100000.", en: "Item 2 is not valid: send a name, a barcode or a code, and a whole quantity from 1 to 100000." }
+                  details: { item: 2, fields: [quantity] }
+        "429": { $ref: "#/components/responses/Error" }
   /offers:
     get:
       tags: [Purchase orders]
@@ -636,12 +766,30 @@ components:
             counts:
               type: object
               properties: { created: { type: integer }, updated: { type: integer }, unchanged: { type: integer }, needsReview: { type: integer }, failed: { type: integer } }
+            results:
+              type: object
+              description: "The first 100 rows of each group. `count` is the whole group (linked = created + updated + unchanged), `more` is true when `count` is larger than `items`, `next` is the items URL that returns the full group."
+              properties:
+                linked: { $ref: "#/components/schemas/SyncResultGroup" }
+                needsReview: { $ref: "#/components/schemas/SyncResultGroup" }
+                failed: { $ref: "#/components/schemas/SyncResultGroup" }
+    SyncResultGroup:
+      type: object
+      required: [count, items, more, next]
+      properties:
+        count: { type: integer }
+        items: { type: array, maxItems: 100, items: { $ref: "#/components/schemas/SyncItemResult" } }
+        more: { type: boolean }
+        next: { type: string }
     SyncItemResult:
       type: object
       properties:
         position: { type: integer }
         externalProductCode: { type: string }
         state: { type: string, enum: [pending, created, updated, unchanged, needs_review, failed] }
+        linked: { type: boolean, description: "True when state is created, updated or unchanged." }
+        dawa24VariantId: { type: [integer, "null"], description: "The Dawa24 product variant this code is linked to. Null when not linked." }
+        productName: { oneOf: [{ $ref: "#/components/schemas/MultiLang" }, { type: "null" }], description: "That product's name. Null when not linked." }
         code: { type: [string, "null"] }
         message: { oneOf: [{ $ref: "#/components/schemas/MultiLang" }, { type: "null" }] }
     SyncItemsResponse:
@@ -651,6 +799,40 @@ components:
         requestId: { type: string }
         data: { type: array, items: { $ref: "#/components/schemas/SyncItemResult" } }
         page: { $ref: "#/components/schemas/Page" }
+    SmartOrderRequest:
+      type: object
+      required: [reference, items]
+      properties:
+        reference: { type: string, minLength: 1, maxLength: 100, description: "Your idempotency key. Use a new one for each list." }
+        name: { type: string, maxLength: 120, description: "Optional. Becomes the file name shown in smart-order history." }
+        items:
+          type: array
+          minItems: 1
+          maxItems: 5000
+          items:
+            type: object
+            required: [quantity]
+            description: "At least one of productName, barcode, sku."
+            properties:
+              productName: { type: string, maxLength: 300 }
+              barcode: { type: [string, integer], maxLength: 64 }
+              sku: { type: [string, integer], maxLength: 100, description: "Your own item code." }
+              quantity: { type: integer, minimum: 1, maximum: 100000 }
+    SmartOrderResponse:
+      type: object
+      properties:
+        status: { const: ok }
+        requestId: { type: string }
+        data:
+          type: object
+          properties:
+            smartOrderId: { type: string, description: "The smart order's public id." }
+            runNumber: { type: string }
+            state: { type: string, enum: [draft] }
+            step: { type: integer, description: "The wizard step the user lands on: 2, column mapping." }
+            itemCount: { type: integer }
+            continueUrl: { type: string, format: uri, description: "Opens the draft at the column-mapping step. The user must be signed in." }
+            createdAt: { type: string, format: date-time }
     AckRequest:
       type: object
       required: [orders]

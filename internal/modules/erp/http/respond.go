@@ -56,10 +56,12 @@ func messageArgs(code string, details map[string]any) []any {
 		key = "retryAfterSeconds"
 	case "ERP_BODY_TOO_LARGE":
 		key = "limitBytes"
-	case "ERP_BATCH_TOO_LARGE":
+	case "ERP_BATCH_TOO_LARGE", "ERP_SMART_ORDER_TOO_MANY":
 		key = "limit"
 	case "ERP_PO_ITEM_NOT_FOUND", "ERP_PO_NO_ACTIVE_OFFER", "ERP_PO_QUANTITY_INVALID", "ERP_PO_SUPPLIER_NOT_LINKED":
 		key = "line"
+	case "ERP_SMART_ORDER_ITEM_INVALID":
+		key = "item"
 	case "ERP_ORDER_STATE_CONFLICT":
 		key = "currentStatus"
 	case "ERP_PO_REFUSED":

@@ -49,6 +49,9 @@ type dependencies struct {
 	// erpPurchase places the ERP purchase orders through the checkout rules; bound
 	// once the billing and commerce pieces exist (routes.go).
 	erpPurchase *lateERPPurchasePlacer
+	// erpSmartOrder creates the ERP smart-order drafts through the smart-order
+	// service, which the UI wiring builds after the ERP routes are mounted.
+	erpSmartOrder *lateERPSmartOrderDrafter
 	// matching provides the unified product matching service.
 	matching matching.Service
 }

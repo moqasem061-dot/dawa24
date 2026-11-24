@@ -38,7 +38,7 @@ func TestSyncStatusMatchesContract(t *testing.T) {
 	}
 	env := decodeSyncEnvelope(t, w.Body.Bytes())
 	data, _ := env["data"].(map[string]any)
-	if got, want := keysOf(data), "acceptedAt,clientBatchId,counts,finishedAt,itemCount,startedAt,state,syncId"; got != want {
+	if got, want := keysOf(data), "acceptedAt,clientBatchId,counts,finishedAt,itemCount,results,startedAt,state,syncId"; got != want {
 		t.Fatalf("data keys = %s, want %s", got, want)
 	}
 	counts, _ := data["counts"].(map[string]any)
@@ -63,7 +63,7 @@ func TestSyncItemsMatchContract(t *testing.T) {
 	}
 	for _, raw := range items {
 		item, _ := raw.(map[string]any)
-		if got, want := keysOf(item), "code,externalProductCode,message,position,state"; got != want {
+		if got, want := keysOf(item), "code,dawa24VariantId,externalProductCode,linked,message,position,productName,state"; got != want {
 			t.Fatalf("item keys = %s, want %s", got, want)
 		}
 	}

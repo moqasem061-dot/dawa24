@@ -131,7 +131,7 @@ func (f *fakeSync) ListSyncItems(_ context.Context, orgID, batchID, afterID int6
 		if item.OrganizationID != orgID || item.BatchID != batchID || item.ID <= afterID {
 			continue
 		}
-		if state != "" && item.State != state {
+		if !StateMatches(state, item.State) {
 			continue
 		}
 		out = append(out, *item)

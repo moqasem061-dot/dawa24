@@ -86,6 +86,9 @@ type SyncItemRow struct {
 	Message        []byte
 	VariantID      *int64
 	ProcessedAt    *time.Time
+	// ProductName is the linked variant's product name (JSON {ar,en}),
+	// loaded only by ListSyncItems; nil when the item is not linked.
+	ProductName []byte
 }
 
 // MessageMap decodes the item's bilingual message, empty when none.

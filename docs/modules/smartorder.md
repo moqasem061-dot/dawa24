@@ -204,9 +204,7 @@ A JSON API mirroring these lives in `internal/modules/smartorder/http`.
 - **No embedding model** is published on the Gateway (`/v1/embeddings` → 404), so
   the semantic recall channel is the structural identity key rather than vectors.
   The `CandidateProvider` seam is where an embedding implementation would go.
-- **Uploaded files are held in memory** between step 1 and step 2, with a TTL. On
-  a multi-instance deployment a buyer can land elsewhere and be asked to re-upload.
-  The chunked-upload path in `ingest` is the answer when that starts to matter.
+- **Uploaded files live in the database.** Step 1 stores the file in `smartorder.run_files` (migration 127), keyed by run, with no TTL and no memory cache, so a restart or a second instance resumes at the mapping step. The file is deleted after a successful mapping submit.
 - **History** shares the import screen rather than having its own view.
 - **Results export** (FR-041) is not implemented.
 
@@ -219,3 +217,11 @@ now recovers from disconnects, frozen streams and prolonged network outages
 without a manual refresh. JSON polling responses are not cached. A browser
 regression executes the actual template initializer and observes the automatic
 reload when the run completes.
+
+## Drafts created by the ERP API (2026-11-24)
+
+`POST /erp/v1/smart-orders` (scope `erp.smartorder.write`) creates a run through the same `Service.Start` and `SaveFile` calls as the upload form, from a JSON product list, and stops there: the run stays `draft` and the buyer resumes it from the smart-order history at `/customer/smart-order/{id}/mapping`. Nothing is matched, staged or queued by the API. The adapter is `cmd/server/erp_smartorder_drafter.go`; see `docs/modules/erp.md`.
+
+- The generated CSV uses the sample template's headers, except quantity (`الكمية`): the sample's `الكمية المطلوبة` is **not** guessed as quantity by `pipeline.Inspect` (existing gap in `productmatch`; the plain header is). A column nobody fills is left out.
+- Options are the organization's saved profile (criteria, tolerance, default quantity, saving products, match score and language); AI matching is on only when the profile has it on, the Gateway is enabled and the organization has an AI key, exactly the form's rule. `Start` saves the profile again, unchanged.
+- A draft whose file save failed would stay in history without a file; the adapter validates the CSV with `Inspect` before `Start` to make that rare.

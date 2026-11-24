@@ -29,6 +29,16 @@ ERRORS = {
     "/orders/purchase": AUTH[1:2] + [(400, "Bad page cursor", "ERP_CURSOR_INVALID", None)],
     "/orders/purchase/{orderNumber}": [(404, "Order not found", "ERP_ORDER_NOT_FOUND", None)],
     "/orders/purchase/ack": [(422, "Invalid data", "ERP_VALIDATION", {"fields": ["orders"]})],
+    "/smart-orders": [
+        (403, "Key lacks erp.smartorder.write", "ERP_SCOPE_MISSING", {"requiredScope": "erp.smartorder.write"}),
+        (403, "Key cannot create a smart order (no buying user or branch)", "ERP_SMART_ORDER_NOT_ALLOWED", {"reason": "buying_user_or_branch"}),
+        (403, "Buying user may not use smart order", "ERP_SMART_ORDER_NOT_ALLOWED", {"reason": "user_permission"}),
+        (409, "Same reference, different body", "ERP_IDEMPOTENCY_CONFLICT", None),
+        (409, "Same reference still being processed", "ERP_SMART_ORDER_IN_PROGRESS", None),
+        (422, "Empty item list", "ERP_SMART_ORDER_EMPTY", None),
+        (422, "Too many items", "ERP_SMART_ORDER_TOO_MANY", {"limit": 5000}),
+        (422, "An item is not valid", "ERP_SMART_ORDER_ITEM_INVALID", {"item": 2, "fields": ["quantity"]}),
+        (422, "Reference missing", "ERP_VALIDATION", {"fields": ["reference"]})],
     "/offers": [(403, "Key lacks erp.po.create", "ERP_SCOPE_MISSING", {"requiredScope": "erp.po.create"}),
                (422, "Barcode missing", "ERP_VALIDATION", {"fields": ["barcode"]})],
 }
@@ -41,7 +51,7 @@ PURCHASE_ERRORS = [
     (409, "Same reference, different body", "ERP_IDEMPOTENCY_CONFLICT", None),
     (409, "Same reference still being processed", "ERP_PO_IN_PROGRESS", None),
 ]
-SCOPE = {"/offers": "erp.po.create", "/health": "", "/products/sync": "erp.products.sync", "/orders/sales": "erp.orders.read", "/orders/purchase": "erp.orders.read"}
+SCOPE = {"/offers": "erp.po.create", "/smart-orders": "erp.smartorder.write", "/health": "", "/products/sync": "erp.products.sync", "/orders/sales": "erp.orders.read", "/orders/purchase": "erp.orders.read"}
 
 
 def error_body(code, details):
@@ -90,11 +100,20 @@ PLAN = [
         ("GET", "/products/sync/{syncId}", "2. Check the upload - متابعة الإرسال",
          "**What it does:** shows if the upload finished and how many products were created, updated, unchanged, "
          "need review, or failed.\n\n**When:** a few seconds after step 1. Repeat until `state` is `completed`.\n\n"
-         "**ماذا يفعل:** يوضح هل انتهت المعالجة وعدد الأصناف الجديدة والمحدثة وغير المتغيرة والتي تحتاج مراجعة أو فشلت."),
+         "**Every product is listed.** The reply also has `results`: the first 100 products of each group "
+         "(`linked`, `needsReview`, `failed`) with the group's total `count`, `more` (true when there are more than 100) and "
+         "`next` (the address that returns the whole group). Each row says which Dawa24 product the code was linked to "
+         "(`linked`, `dawa24VariantId`, `productName`).\n\n"
+         "**ماذا يفعل:** يوضح هل انتهت المعالجة وعدد الأصناف الجديدة والمحدثة وغير المتغيرة والتي تحتاج مراجعة أو فشلت. "
+         "كما يعرض `results`: أول 100 صنف من كل مجموعة (`linked` مربوط، `needsReview` تحتاج مراجعة، `failed` فشلت) مع العدد الكلي، "
+         "ويوضح لكل صنف منتج دواء24 الذي رُبط به."),
         ("GET", "/products/sync/{syncId}/items", "3. See each product's result - نتيجة كل صنف",
-         "**What it does:** lists the result of every product in the upload. Add `state=failed` to see only the "
-         "problems; each one has a clear message in Arabic and English.\n\n"
-         "**ماذا يفعل:** يعرض نتيجة كل صنف. أضف `state=failed` لعرض الأخطاء فقط مع رسالة واضحة بالعربي والإنجليزي."),
+         "**What it does:** lists the result of every product in the upload, and for a linked product the Dawa24 product it "
+         "was linked to (`linked`, `dawa24VariantId`, `productName`). Add `state=linked` to see only the linked products "
+         "(created, updated and unchanged together), or `state=failed` / `state=needs_review` to see the problems; each one has a "
+         "clear message in Arabic and English. An unknown `state` is refused (422).\n\n"
+         "**ماذا يفعل:** يعرض نتيجة كل صنف، ولكل صنف مربوط منتج دواء24 الذي رُبط به. أضف `state=linked` لعرض الأصناف المربوطة فقط، "
+         "أو `state=failed` أو `state=needs_review` لعرض المشاكل مع رسالة واضحة بالعربي والإنجليزي. قيمة `state` غير معروفة تُرفض (422)."),
     ]),
     ("03 Sales orders - طلبات البيع", "Orders that pharmacies placed with you. / الطلبات التي أرسلتها الصيدليات إليك.", [
         ("GET", "/orders/sales", "1. Get new orders - جلب الطلبات الجديدة",
@@ -144,6 +163,25 @@ PLAN = [
          "same layout as the list.\n\n"
          "**ماذا يفعل:** ينشئ طلب شراء على دواء24 من نظامكم. أرسل كود الصنف عندكم في `code` لكل سطر، فيُحفظ ويظهر كـ `code` "
          "كلما قرأت الطلب."),
+    ]),
+    ("05 Smart order - الطلب الذكي", "For pharmacies: send a product list and Dawa24 prepares a smart order for the user to continue. / للصيدليات: أرسل قائمة أصناف وكميات وتجهز دواء24 طلباً ذكياً يكمله المستخدم.", [
+        ("POST", "/smart-orders", "1. Create a smart-order draft - إنشاء مسودة طلب ذكي",
+         "**What it does:** sends a list of products with quantities. Dawa24 creates a smart order (طلب ذكي) and parks it at the "
+         "column-mapping step. **Nothing is matched and nothing is ordered.** The user opens `continueUrl` (or Smart order history, "
+         "then Continue), confirms the columns and carries on as with an uploaded file.\n\n"
+         "**Fields:**\n"
+         "| Field | Required | Meaning |\n|---|---|---|\n"
+         "| reference | yes | Your own unique number for this list (max 100). Sending it again with the same list returns the same draft |\n"
+         "| name | no | A name for the list (max 120) |\n"
+         "| items[].productName / barcode / sku | at least one | Product name, barcode or your own code |\n"
+         "| items[].quantity | yes | Whole number from 1 to 100000 |\n\n"
+         "1 to 5000 items per request. Needs the key permission `erp.smartorder.write`, a buying user and a receiving branch on the key.\n\n"
+         "**The reply** is `201` for a new draft and `200` when the same `reference` and list were already sent. The same `reference` "
+         "with a different list is refused (409).\n\n"
+         "**ماذا يفعل:** يرسل قائمة أصناف وكميات، فتنشئ دواء24 طلباً ذكياً وتتركه عند خطوة ربط الأعمدة. **لا تتم مطابقة ولا يُرسل أي طلب.** "
+         "يفتح المستخدم `continueUrl` (أو سجل الطلبات الذكية ثم متابعة)، يؤكد الأعمدة ويكمل كما لو رفع ملفاً.\n\n"
+         "**المرجع `reference`:** رقمك الفريد لهذه القائمة؛ إعادة إرساله مع القائمة نفسها ترجع المسودة نفسها. "
+         "يلزم للمفتاح صلاحية `erp.smartorder.write` ومستخدم شراء وفرع استلام."),
     ]),
 ]
 
@@ -244,6 +282,10 @@ def build(method, path, name, text):
                 label = "Created"
             elif (method, path, str(code)) == ("POST", "/orders/purchase", "200"):
                 label = "Already created (same externalReference sent again)"
+            elif (method, path, str(code)) == ("POST", "/smart-orders", "201"):
+                label = "Draft created"
+            elif (method, path, str(code)) == ("POST", "/smart-orders", "200"):
+                label = "Already created (same reference sent again)"
             elif str(code) == "409" and isinstance(val, dict) and "error" in val:
                 label = "Price changed - correct price in details"
             responses.append({"name": f"{code} {label}", "originalRequest": {k: v for k, v in req.items() if k != "description"},

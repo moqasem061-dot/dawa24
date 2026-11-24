@@ -365,7 +365,11 @@ func buildUIHandler(
 	})
 
 	// Smart ordering (specs/001-smart-ordering-system).
-	wireSmartOrder(db, uiHandler, orgSvcUI, workflow.NewCoverageService(db), commSvcUI, uiAvailability, ai, uiProgress, log)
+	smartOrderSvc := wireSmartOrder(db, uiHandler, orgSvcUI, workflow.NewCoverageService(db), commSvcUI, uiAvailability, ai, uiProgress, log)
+	if smartOrderSvc != nil && orgSvcUI != nil {
+		// The ERP API drafts smart orders through the same service the website uses.
+		deps.erpSmartOrder.bind(&erpSmartOrderDrafter{runs: smartOrderSvc, orgs: orgSvcUI, ai: ai, grants: permissions, log: log})
+	}
 
 	// Unified durable imports (Task 18).
 	wireImports(db, uiHandler, catSvcUI, progressHub, uiProgress, log)

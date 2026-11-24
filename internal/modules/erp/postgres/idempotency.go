@@ -14,13 +14,20 @@ import (
 // purchaseScope is the idempotency scope of purchase orders (data-model.md).
 const purchaseScope = "purchase_order"
 
+// smartOrderScope is the idempotency scope of smart-order drafts.
+const smartOrderScope = "smart_order"
+
 // BeginIdempotency inserts the in_progress row, or reads the row that exists.
 // Every statement runs under the buyer's tenant.
 func (r *Repository) BeginIdempotency(ctx context.Context, orgID, integrationID int64, ref, requestSHA string) (erp.IdemState, error) {
+	return r.beginIdempotency(ctx, purchaseScope, orgID, integrationID, ref, requestSHA)
+}
+
+func (r *Repository) beginIdempotency(ctx context.Context, scope string, orgID, integrationID int64, ref, requestSHA string) (erp.IdemState, error) {
 	var state erp.IdemState
 	err := r.db.InTx(database.WithTenant(ctx, orgID), func(ctx context.Context, tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, `INSERT INTO erp.idempotency_records (organization_id, integration_id, scope, external_reference, request_sha256, state)
-			VALUES ($1, $2, $3, $4, $5, 'in_progress') ON CONFLICT DO NOTHING`, orgID, integrationID, purchaseScope, ref, requestSHA)
+			VALUES ($1, $2, $3, $4, $5, 'in_progress') ON CONFLICT DO NOTHING`, orgID, integrationID, scope, ref, requestSHA)
 		if err != nil {
 			return err
 		}
@@ -34,7 +41,7 @@ func (r *Repository) BeginIdempotency(ctx context.Context, orgID, integrationID 
 		var status string
 		err = tx.QueryRow(ctx, `SELECT request_sha256, state, COALESCE(response::text, ''), EXTRACT(EPOCH FROM (now() - created_at))
 			FROM erp.idempotency_records WHERE integration_id = $1 AND scope = $2 AND external_reference = $3`,
-			integrationID, purchaseScope, ref).Scan(&state.RequestSHA, &status, &stored, &age)
+			integrationID, scope, ref).Scan(&state.RequestSHA, &status, &stored, &age)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return fmt.Errorf("idempotency row vanished for reference %s", ref)
 		}
@@ -82,9 +89,13 @@ func (r *Repository) FinishIdempotency(ctx context.Context, orgID, integrationID
 // DeleteIdempotency frees a reference after a refusal. A finished row is never
 // deleted: its replay is the answer.
 func (r *Repository) DeleteIdempotency(ctx context.Context, orgID, integrationID int64, ref string) error {
+	return r.deleteIdempotency(ctx, purchaseScope, orgID, integrationID, ref)
+}
+
+func (r *Repository) deleteIdempotency(ctx context.Context, scope string, orgID, integrationID int64, ref string) error {
 	return r.db.InTx(database.WithTenant(ctx, orgID), func(ctx context.Context, tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `DELETE FROM erp.idempotency_records WHERE integration_id = $1 AND scope = $2 AND external_reference = $3 AND state = 'in_progress'`,
-			integrationID, purchaseScope, ref)
+			integrationID, scope, ref)
 		return err
 	})
 }

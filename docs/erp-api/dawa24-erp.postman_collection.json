@@ -612,7 +612,7 @@
                 }
               ]
             },
-            "description": "**What it does:** shows if the upload finished and how many products were created, updated, unchanged, need review, or failed.\n\n**When:** a few seconds after step 1. Repeat until `state` is `completed`.\n\n**ماذا يفعل:** يوضح هل انتهت المعالجة وعدد الأصناف الجديدة والمحدثة وغير المتغيرة والتي تحتاج مراجعة أو فشلت."
+            "description": "**What it does:** shows if the upload finished and how many products were created, updated, unchanged, need review, or failed.\n\n**When:** a few seconds after step 1. Repeat until `state` is `completed`.\n\n**Every product is listed.** The reply also has `results`: the first 100 products of each group (`linked`, `needsReview`, `failed`) with the group's total `count`, `more` (true when there are more than 100) and `next` (the address that returns the whole group). Each row says which Dawa24 product the code was linked to (`linked`, `dawa24VariantId`, `productName`).\n\n**ماذا يفعل:** يوضح هل انتهت المعالجة وعدد الأصناف الجديدة والمحدثة وغير المتغيرة والتي تحتاج مراجعة أو فشلت. كما يعرض `results`: أول 100 صنف من كل مجموعة (`linked` مربوط، `needsReview` تحتاج مراجعة، `failed` فشلت) مع العدد الكلي، ويوضح لكل صنف منتج دواء24 الذي رُبط به."
           },
           "response": [
             {
@@ -654,7 +654,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"status\": \"ok\",\n  \"requestId\": \"6c20ab98f1e14d07\",\n  \"data\": {\n    \"syncId\": \"4821\",\n    \"clientBatchId\": \"orga-2026-11-07T10:15\",\n    \"state\": \"completed\",\n    \"acceptedAt\": \"2026-11-07T10:15:31Z\",\n    \"startedAt\": \"2026-11-07T10:15:33Z\",\n    \"finishedAt\": \"2026-11-07T10:15:35Z\",\n    \"itemCount\": 2,\n    \"counts\": {\n      \"created\": 1,\n      \"updated\": 0,\n      \"unchanged\": 0,\n      \"needsReview\": 1,\n      \"failed\": 0\n    }\n  }\n}"
+              "body": "{\n  \"status\": \"ok\",\n  \"requestId\": \"6c20ab98f1e14d07\",\n  \"data\": {\n    \"syncId\": \"4821\",\n    \"clientBatchId\": \"orga-2026-11-07T10:15\",\n    \"state\": \"completed\",\n    \"acceptedAt\": \"2026-11-07T10:15:31Z\",\n    \"startedAt\": \"2026-11-07T10:15:33Z\",\n    \"finishedAt\": \"2026-11-07T10:15:35Z\",\n    \"itemCount\": 2,\n    \"counts\": {\n      \"created\": 1,\n      \"updated\": 0,\n      \"unchanged\": 0,\n      \"needsReview\": 1,\n      \"failed\": 0\n    },\n    \"results\": {\n      \"linked\": {\n        \"count\": 1,\n        \"items\": [\n          {\n            \"position\": 0,\n            \"externalProductCode\": \"100245\",\n            \"state\": \"created\",\n            \"linked\": true,\n            \"dawa24VariantId\": 91530,\n            \"productName\": {\n              \"ar\": \"بانادول اكسترا 24 قرص\",\n              \"en\": \"Panadol Extra 24 tablets\"\n            },\n            \"code\": null,\n            \"message\": null\n          }\n        ],\n        \"more\": false,\n        \"next\": \"/erp/v1/products/sync/4821/items?state=linked\"\n      },\n      \"needsReview\": {\n        \"count\": 1,\n        \"items\": [\n          {\n            \"position\": 1,\n            \"externalProductCode\": \"100311\",\n            \"state\": \"needs_review\",\n            \"linked\": false,\n            \"dawa24VariantId\": null,\n            \"productName\": null,\n            \"code\": \"ERP_ITEM_MATCH_REVIEW\",\n            \"message\": {\n              \"ar\": \"الصنف يحتاج مراجعة المورد لتحديد المنتج الصحيح.\",\n              \"en\": \"The item needs the supplier to pick the right product.\"\n            }\n          }\n        ],\n        \"more\": false,\n        \"next\": \"/erp/v1/products/sync/4821/items?state=needs_review\"\n      },\n      \"failed\": {\n        \"count\": 0,\n        \"items\": [],\n        \"more\": false,\n        \"next\": \"/erp/v1/products/sync/4821/items?state=failed\"\n      }\n    }\n  }\n}"
             },
             {
               "name": "404 Upload not found",
@@ -757,7 +757,7 @@
                 }
               ]
             },
-            "description": "**What it does:** lists the result of every product in the upload. Add `state=failed` to see only the problems; each one has a clear message in Arabic and English.\n\n**ماذا يفعل:** يعرض نتيجة كل صنف. أضف `state=failed` لعرض الأخطاء فقط مع رسالة واضحة بالعربي والإنجليزي."
+            "description": "**What it does:** lists the result of every product in the upload, and for a linked product the Dawa24 product it was linked to (`linked`, `dawa24VariantId`, `productName`). Add `state=linked` to see only the linked products (created, updated and unchanged together), or `state=failed` / `state=needs_review` to see the problems; each one has a clear message in Arabic and English. An unknown `state` is refused (422).\n\n**ماذا يفعل:** يعرض نتيجة كل صنف، ولكل صنف مربوط منتج دواء24 الذي رُبط به. أضف `state=linked` لعرض الأصناف المربوطة فقط، أو `state=failed` أو `state=needs_review` لعرض المشاكل مع رسالة واضحة بالعربي والإنجليزي. قيمة `state` غير معروفة تُرفض (422)."
           },
           "response": [
             {
@@ -817,7 +817,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"status\": \"ok\",\n  \"requestId\": \"1e8d4f7a90b24c31\",\n  \"data\": [\n    {\n      \"position\": 0,\n      \"externalProductCode\": \"100245\",\n      \"state\": \"created\",\n      \"code\": null,\n      \"message\": null\n    },\n    {\n      \"position\": 1,\n      \"externalProductCode\": \"100311\",\n      \"state\": \"needs_review\",\n      \"code\": \"ERP_ITEM_MATCH_REVIEW\",\n      \"message\": {\n        \"ar\": \"الصنف يحتاج مراجعة المورد لتحديد المنتج الصحيح.\",\n        \"en\": \"The item needs the supplier to pick the right product.\"\n      }\n    }\n  ],\n  \"page\": {\n    \"nextCursor\": null,\n    \"limit\": 1000\n  }\n}"
+              "body": "{\n  \"status\": \"ok\",\n  \"requestId\": \"1e8d4f7a90b24c31\",\n  \"data\": [\n    {\n      \"position\": 0,\n      \"externalProductCode\": \"100245\",\n      \"state\": \"created\",\n      \"linked\": true,\n      \"dawa24VariantId\": 91530,\n      \"productName\": {\n        \"ar\": \"بانادول اكسترا 24 قرص\",\n        \"en\": \"Panadol Extra 24 tablets\"\n      },\n      \"code\": null,\n      \"message\": null\n    },\n    {\n      \"position\": 1,\n      \"externalProductCode\": \"100311\",\n      \"state\": \"needs_review\",\n      \"linked\": false,\n      \"dawa24VariantId\": null,\n      \"productName\": null,\n      \"code\": \"ERP_ITEM_MATCH_REVIEW\",\n      \"message\": {\n        \"ar\": \"الصنف يحتاج مراجعة المورد لتحديد المنتج الصحيح.\",\n        \"en\": \"The item needs the supplier to pick the right product.\"\n      }\n    }\n  ],\n  \"page\": {\n    \"nextCursor\": null,\n    \"limit\": 1000\n  }\n}"
             },
             {
               "name": "400 Bad page cursor",
@@ -2958,6 +2958,568 @@
                 }
               ],
               "body": "{\n  \"status\": \"error\",\n  \"requestId\": \"a41f7c2e9b0d4e63\",\n  \"error\": {\n    \"code\": \"ERP_PO_NO_ACTIVE_OFFER\",\n    \"message\": {\n      \"ar\": \"لا يوجد عرض نشط للصنف رقم 1.\",\n      \"en\": \"Line 1 has no active offer.\"\n    },\n    \"details\": {\n      \"line\": 1,\n      \"variantId\": \"91530\"\n    }\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Reply status is ok', () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 Smart order - الطلب الذكي",
+      "description": "For pharmacies: send a product list and Dawa24 prepares a smart order for the user to continue. / للصيدليات: أرسل قائمة أصناف وكميات وتجهز دواء24 طلباً ذكياً يكمله المستخدم.",
+      "item": [
+        {
+          "name": "1. Create a smart-order draft - إنشاء مسودة طلب ذكي",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/erp/v1/smart-orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "erp",
+                "v1",
+                "smart-orders"
+              ]
+            },
+            "description": "**What it does:** sends a list of products with quantities. Dawa24 creates a smart order (طلب ذكي) and parks it at the column-mapping step. **Nothing is matched and nothing is ordered.** The user opens `continueUrl` (or Smart order history, then Continue), confirms the columns and carries on as with an uploaded file.\n\n**Fields:**\n| Field | Required | Meaning |\n|---|---|---|\n| reference | yes | Your own unique number for this list (max 100). Sending it again with the same list returns the same draft |\n| name | no | A name for the list (max 120) |\n| items[].productName / barcode / sku | at least one | Product name, barcode or your own code |\n| items[].quantity | yes | Whole number from 1 to 100000 |\n\n1 to 5000 items per request. Needs the key permission `erp.smartorder.write`, a buying user and a receiving branch on the key.\n\n**The reply** is `201` for a new draft and `200` when the same `reference` and list were already sent. The same `reference` with a different list is refused (409).\n\n**ماذا يفعل:** يرسل قائمة أصناف وكميات، فتنشئ دواء24 طلباً ذكياً وتتركه عند خطوة ربط الأعمدة. **لا تتم مطابقة ولا يُرسل أي طلب.** يفتح المستخدم `continueUrl` (أو سجل الطلبات الذكية ثم متابعة)، يؤكد الأعمدة ويكمل كما لو رفع ملفاً.\n\n**المرجع `reference`:** رقمك الفريد لهذه القائمة؛ إعادة إرساله مع القائمة نفسها ترجع المسودة نفسها. يلزم للمفتاح صلاحية `erp.smartorder.write` ومستخدم شراء وفرع استلام.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reference\": \"PLUGIN-2026-000123\",\n  \"name\": \"طلب الأسبوع\",\n  \"items\": [\n    {\n      \"productName\": \"Panadol Extra 24 tab\",\n      \"barcode\": \"6221024000123\",\n      \"sku\": \"PX24\",\n      \"quantity\": 3\n    },\n    {\n      \"productName\": \"أوجمنتين 1 جم 14 قرص\",\n      \"barcode\": \"6221024000456\",\n      \"quantity\": 12\n    },\n    {\n      \"productName\": \"Cataflam 50 mg 20 tab\",\n      \"sku\": \"CF50\",\n      \"quantity\": 6\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "200 Already created (same reference sent again)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/erp/v1/smart-orders",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "erp",
+                    "v1",
+                    "smart-orders"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reference\": \"PLUGIN-2026-000123\",\n  \"name\": \"طلب الأسبوع\",\n  \"items\": [\n    {\n      \"productName\": \"Panadol Extra 24 tab\",\n      \"barcode\": \"6221024000123\",\n      \"sku\": \"PX24\",\n      \"quantity\": 3\n    },\n    {\n      \"productName\": \"أوجمنتين 1 جم 14 قرص\",\n      \"barcode\": \"6221024000456\",\n      \"quantity\": 12\n    },\n    {\n      \"productName\": \"Cataflam 50 mg 20 tab\",\n      \"sku\": \"CF50\",\n      \"quantity\": 6\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Already created (same reference sent again)",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"ok\",\n  \"requestId\": \"7c19a3e5d2b04861\",\n  \"data\": {\n    \"smartOrderId\": \"0b0f9c1e-0000-4000-8000-000000000001\",\n    \"runNumber\": \"SO-2026-000012\",\n    \"state\": \"draft\",\n    \"step\": 2,\n    \"itemCount\": 3,\n    \"continueUrl\": \"https://dawa24.example/customer/smart-order/0b0f9c1e-0000-4000-8000-000000000001/mapping\",\n    \"createdAt\": \"2026-11-24T09:30:00Z\"\n  }\n}"
+            },
+            {
+              "name": "201 Draft created",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/erp/v1/smart-orders",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "erp",
+                    "v1",
+                    "smart-orders"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reference\": \"PLUGIN-2026-000123\",\n  \"name\": \"طلب الأسبوع\",\n  \"items\": [\n    {\n      \"productName\": \"Panadol Extra 24 tab\",\n      \"barcode\": \"6221024000123\",\n      \"sku\": \"PX24\",\n      \"quantity\": 3\n    },\n    {\n      \"productName\": \"أوجمنتين 1 جم 14 قرص\",\n      \"barcode\": \"6221024000456\",\n      \"quantity\": 12\n    },\n    {\n      \"productName\": \"Cataflam 50 mg 20 tab\",\n      \"sku\": \"CF50\",\n      \"quantity\": 6\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Draft created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"ok\",\n  \"requestId\": \"4b7e2d90c1a84f63\",\n  \"data\": {\n    \"smartOrderId\": \"0b0f9c1e-0000-4000-8000-000000000001\",\n    \"runNumber\": \"SO-2026-000012\",\n    \"state\": \"draft\",\n    \"step\": 2,\n    \"itemCount\": 3,\n    \"continueUrl\": \"https://dawa24.example/customer/smart-order/0b0f9c1e-0000-4000-8000-000000000001/mapping\",\n    \"createdAt\": \"2026-11-24T09:30:00Z\"\n  }\n}"
+            },
+            {
+              "name": "403 Key lacks erp.smartorder.write",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/erp/v1/smart-orders",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "erp",
+                    "v1",
+                    "smart-orders"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reference\": \"PLUGIN-2026-000123\",\n  \"name\": \"طلب الأسبوع\",\n  \"items\": [\n    {\n      \"productName\": \"Panadol Extra 24 tab\",\n      \"barcode\": \"6221024000123\",\n      \"sku\": \"PX24\",\n      \"quantity\": 3\n    },\n    {\n      \"productName\": \"أوجمنتين 1 جم 14 قرص\",\n      \"barcode\": \"6221024000456\",\n      \"quantity\": 12\n    },\n    {\n      \"productName\": \"Cataflam 50 mg 20 tab\",\n      \"sku\": \"CF50\",\n      \"quantity\": 6\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Key lacks erp.smartorder.write",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"error\",\n  \"requestId\": \"a41f7c2e9b0d4e63\",\n  \"error\": {\n    \"code\": \"ERP_SCOPE_MISSING\",\n    \"message\": {\n      \"ar\": \"المفتاح لا يملك الصلاحية المطلوبة لهذه العملية.\",\n      \"en\": \"The key does not have the permission this call needs.\"\n    },\n    \"details\": {\n      \"requiredScope\": \"erp.smartorder.write\"\n    }\n  }\n}"
+            },
+            {
+              "name": "403 Key cannot create a smart order (no buying user or branch)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/erp/v1/smart-orders",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "erp",
+                    "v1",
+                    "smart-orders"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reference\": \"PLUGIN-2026-000123\",\n  \"name\": \"طلب الأسبوع\",\n  \"items\": [\n    {\n      \"productName\": \"Panadol Extra 24 tab\",\n      \"barcode\": \"6221024000123\",\n      \"sku\": \"PX24\",\n      \"quantity\": 3\n    },\n    {\n      \"productName\": \"أوجمنتين 1 جم 14 قرص\",\n      \"barcode\": \"6221024000456\",\n      \"quantity\": 12\n    },\n    {\n      \"productName\": \"Cataflam 50 mg 20 tab\",\n      \"sku\": \"CF50\",\n      \"quantity\": 6\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Key cannot create a smart order (no buying user or branch)",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"error\",\n  \"requestId\": \"a41f7c2e9b0d4e63\",\n  \"error\": {\n    \"code\": \"ERP_SMART_ORDER_NOT_ALLOWED\",\n    \"message\": {\n      \"ar\": \"هذا المفتاح لا يستطيع إنشاء طلب ذكي: يلزم مستخدم شراء وفرع استلام صالحان وصلاحية الطلب الذكي للمنشأة.\",\n      \"en\": \"This key cannot create a smart order: it needs a valid buying user and receiving branch, and the organization needs smart-order access.\"\n    },\n    \"details\": {\n      \"reason\": \"buying_user_or_branch\"\n    }\n  }\n}"
+            },
+            {
+              "name": "403 Buying user may not use smart order",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/erp/v1/smart-orders",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "erp",
+                    "v1",
+                    "smart-orders"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reference\": \"PLUGIN-2026-000123\",\n  \"name\": \"طلب الأسبوع\",\n  \"items\": [\n    {\n      \"productName\": \"Panadol Extra 24 tab\",\n      \"barcode\": \"6221024000123\",\n      \"sku\": \"PX24\",\n      \"quantity\": 3\n    },\n    {\n      \"productName\": \"أوجمنتين 1 جم 14 قرص\",\n      \"barcode\": \"6221024000456\",\n      \"quantity\": 12\n    },\n    {\n      \"productName\": \"Cataflam 50 mg 20 tab\",\n      \"sku\": \"CF50\",\n      \"quantity\": 6\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Buying user may not use smart order",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"error\",\n  \"requestId\": \"a41f7c2e9b0d4e63\",\n  \"error\": {\n    \"code\": \"ERP_SMART_ORDER_NOT_ALLOWED\",\n    \"message\": {\n      \"ar\": \"هذا المفتاح لا يستطيع إنشاء طلب ذكي: يلزم مستخدم شراء وفرع استلام صالحان وصلاحية الطلب الذكي للمنشأة.\",\n      \"en\": \"This key cannot create a smart order: it needs a valid buying user and receiving branch, and the organization needs smart-order access.\"\n    },\n    \"details\": {\n      \"reason\": \"user_permission\"\n    }\n  }\n}"
+            },
+            {
+              "name": "409 Same reference, different body",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/erp/v1/smart-orders",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "erp",
+                    "v1",
+                    "smart-orders"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reference\": \"PLUGIN-2026-000123\",\n  \"name\": \"طلب الأسبوع\",\n  \"items\": [\n    {\n      \"productName\": \"Panadol Extra 24 tab\",\n      \"barcode\": \"6221024000123\",\n      \"sku\": \"PX24\",\n      \"quantity\": 3\n    },\n    {\n      \"productName\": \"أوجمنتين 1 جم 14 قرص\",\n      \"barcode\": \"6221024000456\",\n      \"quantity\": 12\n    },\n    {\n      \"productName\": \"Cataflam 50 mg 20 tab\",\n      \"sku\": \"CF50\",\n      \"quantity\": 6\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Same reference, different body",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"error\",\n  \"requestId\": \"a41f7c2e9b0d4e63\",\n  \"error\": {\n    \"code\": \"ERP_IDEMPOTENCY_CONFLICT\",\n    \"message\": {\n      \"ar\": \"استُخدم مفتاح منع التكرار نفسه مع محتوى مختلف.\",\n      \"en\": \"The same idempotency key was used with different content.\"\n    },\n    \"details\": null\n  }\n}"
+            },
+            {
+              "name": "409 Same reference still being processed",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/erp/v1/smart-orders",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "erp",
+                    "v1",
+                    "smart-orders"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reference\": \"PLUGIN-2026-000123\",\n  \"name\": \"طلب الأسبوع\",\n  \"items\": [\n    {\n      \"productName\": \"Panadol Extra 24 tab\",\n      \"barcode\": \"6221024000123\",\n      \"sku\": \"PX24\",\n      \"quantity\": 3\n    },\n    {\n      \"productName\": \"أوجمنتين 1 جم 14 قرص\",\n      \"barcode\": \"6221024000456\",\n      \"quantity\": 12\n    },\n    {\n      \"productName\": \"Cataflam 50 mg 20 tab\",\n      \"sku\": \"CF50\",\n      \"quantity\": 6\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Same reference still being processed",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"error\",\n  \"requestId\": \"a41f7c2e9b0d4e63\",\n  \"error\": {\n    \"code\": \"ERP_SMART_ORDER_IN_PROGRESS\",\n    \"message\": {\n      \"ar\": \"طلب ذكي بنفس المرجع قيد الإنشاء. أعد المحاولة بعد دقيقة.\",\n      \"en\": \"A smart order with this reference is still being created. Retry in a minute.\"\n    },\n    \"details\": null\n  }\n}"
+            },
+            {
+              "name": "422 Empty item list",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/erp/v1/smart-orders",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "erp",
+                    "v1",
+                    "smart-orders"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reference\": \"PLUGIN-2026-000123\",\n  \"name\": \"طلب الأسبوع\",\n  \"items\": [\n    {\n      \"productName\": \"Panadol Extra 24 tab\",\n      \"barcode\": \"6221024000123\",\n      \"sku\": \"PX24\",\n      \"quantity\": 3\n    },\n    {\n      \"productName\": \"أوجمنتين 1 جم 14 قرص\",\n      \"barcode\": \"6221024000456\",\n      \"quantity\": 12\n    },\n    {\n      \"productName\": \"Cataflam 50 mg 20 tab\",\n      \"sku\": \"CF50\",\n      \"quantity\": 6\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Empty item list",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"error\",\n  \"requestId\": \"a41f7c2e9b0d4e63\",\n  \"error\": {\n    \"code\": \"ERP_SMART_ORDER_EMPTY\",\n    \"message\": {\n      \"ar\": \"قائمة الأصناف فارغة. أرسل صنفاً واحداً على الأقل.\",\n      \"en\": \"The item list is empty. Send at least one item.\"\n    },\n    \"details\": null\n  }\n}"
+            },
+            {
+              "name": "422 Too many items",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/erp/v1/smart-orders",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "erp",
+                    "v1",
+                    "smart-orders"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reference\": \"PLUGIN-2026-000123\",\n  \"name\": \"طلب الأسبوع\",\n  \"items\": [\n    {\n      \"productName\": \"Panadol Extra 24 tab\",\n      \"barcode\": \"6221024000123\",\n      \"sku\": \"PX24\",\n      \"quantity\": 3\n    },\n    {\n      \"productName\": \"أوجمنتين 1 جم 14 قرص\",\n      \"barcode\": \"6221024000456\",\n      \"quantity\": 12\n    },\n    {\n      \"productName\": \"Cataflam 50 mg 20 tab\",\n      \"sku\": \"CF50\",\n      \"quantity\": 6\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Too many items",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"error\",\n  \"requestId\": \"a41f7c2e9b0d4e63\",\n  \"error\": {\n    \"code\": \"ERP_SMART_ORDER_TOO_MANY\",\n    \"message\": {\n      \"ar\": \"عدد الأصناف أكبر من الحد المسموح (5000 صنف في الطلب الواحد).\",\n      \"en\": \"Too many items. A smart order takes at most 5000 items.\"\n    },\n    \"details\": {\n      \"limit\": 5000\n    }\n  }\n}"
+            },
+            {
+              "name": "422 An item is not valid",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/erp/v1/smart-orders",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "erp",
+                    "v1",
+                    "smart-orders"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reference\": \"PLUGIN-2026-000123\",\n  \"name\": \"طلب الأسبوع\",\n  \"items\": [\n    {\n      \"productName\": \"Panadol Extra 24 tab\",\n      \"barcode\": \"6221024000123\",\n      \"sku\": \"PX24\",\n      \"quantity\": 3\n    },\n    {\n      \"productName\": \"أوجمنتين 1 جم 14 قرص\",\n      \"barcode\": \"6221024000456\",\n      \"quantity\": 12\n    },\n    {\n      \"productName\": \"Cataflam 50 mg 20 tab\",\n      \"sku\": \"CF50\",\n      \"quantity\": 6\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "An item is not valid",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"error\",\n  \"requestId\": \"a41f7c2e9b0d4e63\",\n  \"error\": {\n    \"code\": \"ERP_SMART_ORDER_ITEM_INVALID\",\n    \"message\": {\n      \"ar\": \"الصنف رقم 2 غير صالح: أرسل اسماً أو باركوداً أو كوداً، وكمية عددها صحيح بين 1 و 100000.\",\n      \"en\": \"Item 2 is not valid: send a name, a barcode or a code, and a whole quantity from 1 to 100000.\"\n    },\n    \"details\": {\n      \"item\": 2,\n      \"fields\": [\n        \"quantity\"\n      ]\n    }\n  }\n}"
+            },
+            {
+              "name": "422 Reference missing",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/erp/v1/smart-orders",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "erp",
+                    "v1",
+                    "smart-orders"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reference\": \"PLUGIN-2026-000123\",\n  \"name\": \"طلب الأسبوع\",\n  \"items\": [\n    {\n      \"productName\": \"Panadol Extra 24 tab\",\n      \"barcode\": \"6221024000123\",\n      \"sku\": \"PX24\",\n      \"quantity\": 3\n    },\n    {\n      \"productName\": \"أوجمنتين 1 جم 14 قرص\",\n      \"barcode\": \"6221024000456\",\n      \"quantity\": 12\n    },\n    {\n      \"productName\": \"Cataflam 50 mg 20 tab\",\n      \"sku\": \"CF50\",\n      \"quantity\": 6\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Reference missing",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"error\",\n  \"requestId\": \"a41f7c2e9b0d4e63\",\n  \"error\": {\n    \"code\": \"ERP_VALIDATION\",\n    \"message\": {\n      \"ar\": \"بيانات الطلب غير صالحة.\",\n      \"en\": \"The request data is not valid.\"\n    },\n    \"details\": {\n      \"fields\": [\n        \"reference\"\n      ]\n    }\n  }\n}"
             }
           ],
           "event": [

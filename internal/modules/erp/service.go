@@ -11,6 +11,9 @@ type Config struct {
 	Tag                        string
 	DefaultRate, MaxBatchItems int
 	Provider                   string
+	// BaseURL is the public site address (APP_BASE_URL), used for links the API
+	// hands back, such as the smart-order continue link.
+	BaseURL string
 }
 type Service struct {
 	repo       Repository

@@ -136,7 +136,7 @@ func TestPostmanCollectionShape(t *testing.T) {
 		t.Fatalf("collection auth = %+v, want bearer {{apiKey}}", c.Auth)
 	}
 
-	wantFolders := []string{"01 ", "02 ", "03 ", "04 "}
+	wantFolders := []string{"01 ", "02 ", "03 ", "04 ", "05 "}
 	if len(c.Item) != len(wantFolders) {
 		t.Fatalf("%d folders, want %d numbered folders", len(c.Item), len(wantFolders))
 	}

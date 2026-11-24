@@ -74,3 +74,37 @@ func (l *lateERPPurchasePlacer) Place(ctx context.Context, req erp.PurchaseReque
 	}
 	return p.Place(ctx, req)
 }
+
+// lateERPSmartOrderDrafter is the erp.SmartOrderDrafter the ERP API holds from
+// the start. The drafter needs the smart-order service, which the UI wiring builds
+// after the ERP routes are mounted, so it is bound once that exists. A call before
+// the bind is refused as unavailable.
+type lateERPSmartOrderDrafter struct {
+	mu      sync.RWMutex
+	drafter erp.SmartOrderDrafter
+}
+
+var _ erp.SmartOrderDrafter = (*lateERPSmartOrderDrafter)(nil)
+
+func (l *lateERPSmartOrderDrafter) bind(d erp.SmartOrderDrafter) {
+	if l == nil {
+		return
+	}
+	l.mu.Lock()
+	l.drafter = d
+	l.mu.Unlock()
+}
+
+// Draft implements erp.SmartOrderDrafter.
+func (l *lateERPSmartOrderDrafter) Draft(ctx context.Context, req erp.SmartOrderDraftRequest) (erp.SmartOrderDraft, error) {
+	if l == nil {
+		return erp.SmartOrderDraft{}, erp.NewError("ERP_UNAVAILABLE", 503, nil)
+	}
+	l.mu.RLock()
+	d := l.drafter
+	l.mu.RUnlock()
+	if d == nil {
+		return erp.SmartOrderDraft{}, erp.NewError("ERP_UNAVAILABLE", 503, nil)
+	}
+	return d.Draft(ctx, req)
+}

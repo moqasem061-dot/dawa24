@@ -19,8 +19,8 @@ func TestAllCodesHaveBilingualMessages(t *testing.T) {
 	}
 }
 func TestAllCodesCount(t *testing.T) {
-	if len(AllCodes) != 58 {
-		t.Errorf("got %d codes, want 58", len(AllCodes))
+	if len(AllCodes) != 63 {
+		t.Errorf("got %d codes, want 63", len(AllCodes))
 	}
 }
 func TestNewErrorFields(t *testing.T) {

@@ -73,6 +73,7 @@ func mountModuleRoutes(
 	deps.orders = &lateOrderAnnouncer{}
 	deps.erpDecide = newERPDecideDeps()
 	deps.erpPurchase = &lateERPPurchasePlacer{}
+	deps.erpSmartOrder = &lateERPSmartOrderDrafter{}
 
 	db, idSvc, attachSvc, docsGate, storageClient, permissions := mountModuleRoutesAPI(r, cfg, log, deps, ai, adminKeys, tenantKeys)
 	erpSvc := mountERP(r, cfg, log, deps, db)

@@ -794,6 +794,8 @@ func erpScopeLabelText(lang, scope string) string {
 		return i18n.T(lang, "erp.keys.erp.orders.decide")
 	case erp.ScopePurchaseCreate:
 		return i18n.T(lang, "erp.keys.erp.po.create")
+	case erp.ScopeSmartOrderWrite:
+		return i18n.T(lang, "erp.keys.erp.smartorder.write")
 	default:
 		return scope
 	}

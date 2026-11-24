@@ -31,18 +31,21 @@ func (r *Repository) ListSyncItems(ctx context.Context, orgID, batchID, afterID 
 	}
 	var out []erp.SyncItemRow
 	err := r.db.InReadTx(database.WithTenant(ctx, orgID), func(ctx context.Context, tx pgx.Tx) error {
-		cursor, err := tx.Query(ctx, `SELECT `+syncItemColumns+`
+		cursor, err := tx.Query(ctx, `SELECT `+syncItemColumns+`, p.name
 			FROM erp.sync_items s
+			LEFT JOIN catalog.product_variants v ON v.id = s.variant_id AND v.organization_id = s.organization_id
+			LEFT JOIN catalog.products p ON p.id = v.product_id AND p.organization_id = s.organization_id
 			WHERE s.organization_id = $1 AND s.batch_id = $2 AND ($3 = 0 OR s.id > $3)
-			  AND ($4 = '' OR s.state = $4)
+			  AND ($4 = '' OR s.state = $4
+			       OR ($4 = 'linked' AND s.state IN ('created','updated','unchanged')))
 			ORDER BY s.id LIMIT $5`, orgID, batchID, afterID, state, limit)
 		if err != nil {
 			return err
 		}
 		defer cursor.Close()
 		for cursor.Next() {
-			item, err := scanSyncItem(cursor)
-			if err != nil {
+			var item erp.SyncItemRow
+			if err := cursor.Scan(&item.ID, &item.OrganizationID, &item.BatchID, &item.Position, &item.ChunkNo, &item.ExternalCode, &item.Payload, &item.State, &item.Code, &item.Message, &item.VariantID, &item.ProcessedAt, &item.ProductName); err != nil {
 				return err
 			}
 			out = append(out, item)

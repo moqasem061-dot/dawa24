@@ -61,6 +61,11 @@ func (h *Handler) getSync(w http.ResponseWriter, r *http.Request) {
 	}
 	// Shape fixed by contracts/openapi.yaml (SyncStatus); chunk bookkeeping
 	// is internal and never leaves the server.
+	results, err := h.syncResults(r, principal.OrganizationID, batch)
+	if err != nil {
+		writeError(w, r, erp.NewError("ERP_INTERNAL", 500, nil))
+		return
+	}
 	writeOK(w, r, http.StatusOK, map[string]any{
 		"syncId":        batch.PublicID,
 		"clientBatchId": nullable(batch.ClientBatchID),
@@ -76,6 +81,7 @@ func (h *Handler) getSync(w http.ResponseWriter, r *http.Request) {
 			"needsReview": batch.NeedsReviewCount,
 			"failed":      batch.FailedCount,
 		},
+		"results": results,
 	})
 }
 
@@ -97,6 +103,10 @@ func (h *Handler) getSyncItems(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	state := r.URL.Query().Get("state")
+	if !erp.ValidSyncItemState(state) {
+		writeError(w, r, erp.NewError("ERP_VALIDATION", 422, map[string]any{"fields": []string{"state"}}))
+		return
+	}
 	limit, err := itemsLimit(r)
 	if err != nil {
 		writeError(w, r, err)
@@ -107,22 +117,7 @@ func (h *Handler) getSyncItems(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, erp.NewError("ERP_INTERNAL", 500, nil))
 		return
 	}
-	out := make([]map[string]any, 0, len(items))
-	for _, item := range items {
-		// Shape fixed by contracts/openapi.yaml (SyncItem): internal ids stay
-		// on the server; code and message are null on success.
-		var code, message any
-		if item.Code != nil && *item.Code != "" {
-			code, message = *item.Code, itemMessage(item)
-		}
-		out = append(out, map[string]any{
-			"position":            item.Position,
-			"externalProductCode": item.ExternalCode,
-			"state":               item.State,
-			"code":                code,
-			"message":             message,
-		})
-	}
+	out := syncItemRows(items)
 	var lastID int64
 	if len(items) == limit {
 		lastID = items[len(items)-1].ID

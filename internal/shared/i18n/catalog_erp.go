@@ -62,5 +62,10 @@ func loadErpKeys(e *engine) {
 	addKey(e, "erp.err.reveal_forbidden", "erp", "لا تملك صلاحية إظهار هذه القيمة.", "You are not allowed to reveal this value.", "ERP error")
 	addKey(e, "erp.err.reveal_not_found", "erp", "القيمة غير موجودة.", "The value was not found.", "ERP error")
 	addKey(e, "erp.err.code_taken", "erp", "هذا الكود مستخدم لعميل آخر لدى هذا المورد.", "This code is already used by another customer of this supplier.", "ERP error")
+	addKey(e, "erp.err.smart_order_empty", "erp", "قائمة الأصناف فارغة. أرسل صنفاً واحداً على الأقل.", "The item list is empty. Send at least one item.", "ERP error")
+	addKey(e, "erp.err.smart_order_too_many", "erp", "عدد الأصناف أكبر من الحد المسموح (%d صنف في الطلب الواحد).", "Too many items. A smart order takes at most %d items.", "ERP error")
+	addKey(e, "erp.err.smart_order_item_invalid", "erp", "الصنف رقم %d غير صالح: أرسل اسماً أو باركوداً أو كوداً، وكمية عددها صحيح بين 1 و 100000.", "Item %d is not valid: send a name, a barcode or a code, and a whole quantity from 1 to 100000.", "ERP error")
+	addKey(e, "erp.err.smart_order_not_allowed", "erp", "هذا المفتاح لا يستطيع إنشاء طلب ذكي: يلزم مستخدم شراء وفرع استلام صالحان وصلاحية الطلب الذكي للمنشأة.", "This key cannot create a smart order: it needs a valid buying user and receiving branch, and the organization needs smart-order access.", "ERP error")
+	addKey(e, "erp.err.smart_order_in_progress", "erp", "طلب ذكي بنفس المرجع قيد الإنشاء. أعد المحاولة بعد دقيقة.", "A smart order with this reference is still being created. Retry in a minute.", "ERP error")
 	loadErpUIKeys(e)
 }

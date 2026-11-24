@@ -58,10 +58,13 @@ type storedBatch struct {
 	org       int64
 	state     string
 	itemCount int
+	counts    [5]int // created, updated, unchanged, needsReview, failed
 }
 
 type storedItem struct {
 	externalCode string
+	variantID    int64
+	productName  string // JSON {ar,en}; empty when unlinked
 	state        string
 }
 
@@ -95,16 +98,27 @@ func (r *syncHandlerRepo) GetBatchByPublicID(_ context.Context, orgID int64, pub
 	if !ok || store.org != orgID {
 		return erp.SyncBatch{}, erp.ErrNotFound
 	}
-	return erp.SyncBatch{ID: 1, PublicID: publicID, OrganizationID: orgID, State: store.state, ItemCount: store.itemCount, Provider: "orgasoft"}, nil
+	return erp.SyncBatch{ID: 1, PublicID: publicID, OrganizationID: orgID, State: store.state, ItemCount: store.itemCount, Provider: "orgasoft",
+		CreatedCount: store.counts[0], UpdatedCount: store.counts[1], UnchangedCount: store.counts[2], NeedsReviewCount: store.counts[3], FailedCount: store.counts[4]}, nil
 }
 
 func (r *syncHandlerRepo) ListSyncItems(_ context.Context, orgID, batchID, afterID int64, state string, limit int) ([]erp.SyncItemRow, error) {
 	var out []erp.SyncItemRow
-	for _, item := range r.items[fmt.Sprintf("%d", batchID)] {
-		if state != "" && item.state != state {
+	for i, item := range r.items[fmt.Sprintf("%d", batchID)] {
+		if !erp.StateMatches(state, item.state) {
 			continue
 		}
-		out = append(out, erp.SyncItemRow{ID: 1, BatchID: batchID, ExternalCode: item.externalCode, State: item.state})
+		row := erp.SyncItemRow{ID: int64(i + 1), BatchID: batchID, Position: i, ExternalCode: item.externalCode, State: item.state}
+		if item.variantID != 0 {
+			row.VariantID = &item.variantID
+		}
+		if item.productName != "" {
+			row.ProductName = []byte(item.productName)
+		}
+		out = append(out, row)
+		if len(out) == limit {
+			break
+		}
 	}
 	return out, nil
 }

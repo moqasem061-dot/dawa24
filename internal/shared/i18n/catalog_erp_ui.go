@@ -39,6 +39,7 @@ func loadErpUIKeys(e *engine) {
 	addKey(e, "erp.keys.erp.orders.ack", "erp", "تأكيد استلام الطلبات", "Acknowledge orders", "ERP scope")
 	addKey(e, "erp.keys.erp.orders.decide", "erp", "قبول الطلبات أو رفضها", "Confirm or reject orders", "ERP scope")
 	addKey(e, "erp.keys.erp.po.create", "erp", "إنشاء أوامر الشراء", "Create purchase orders", "ERP scope")
+	addKey(e, "erp.keys.erp.smartorder.write", "erp", "إنشاء مسودات الطلب الذكي", "Create smart-order drafts", "ERP scope")
 	addKey(e, "erp.keys.name_length", "erp", "اسم المفتاح يجب أن يكون بين 1 و 80 حرفاً.", "The key name must be 1 to 80 characters.", "ERP keys")
 	addKey(e, "erp.keys.rate_range", "erp", "حد الطلبات يجب أن يكون رقماً بين %d و %d في الدقيقة.", "The rate limit must be a number between %d and %d per minute.", "ERP keys")
 	addKey(e, "erp.keys.scope_invalid", "erp", "إحدى الصلاحيات المختارة غير معروفة.", "One of the selected permissions is unknown.", "ERP keys")

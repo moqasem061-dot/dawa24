@@ -12,18 +12,21 @@ const (
 	// DocsPerIPPerMinute throttles the public OpenAPI file: unauthenticated,
 	// so its own per-IP counter keeps it from becoming a free bandwidth tap
 	// without touching the authenticated per-key limit.
-	DocsPerIPPerMinute    = 30
-	MaxBatchItems         = 50000
-	MaxBodyBytes          = 32 << 20
-	MaxInflatedBytes      = 128 << 20
-	SyncChunkSize         = 2500
-	SyncSnoozeSeconds     = 15
-	PageDefault           = 100
-	PageMax               = 500
-	SyncItemsPageDefault  = 1000
-	SyncItemsPageMax      = 5000
-	AckMax                = 500
+	DocsPerIPPerMinute   = 30
+	MaxBatchItems        = 50000
+	MaxBodyBytes         = 32 << 20
+	MaxInflatedBytes     = 128 << 20
+	SyncChunkSize        = 2500
+	SyncSnoozeSeconds    = 15
+	PageDefault          = 100
+	PageMax              = 500
+	SyncItemsPageDefault = 1000
+	SyncItemsPageMax     = 5000
+	AckMax               = 500
+	// SyncResultsPerGroup caps each group of the sync status `results`.
+	SyncResultsPerGroup   = 100
 	PurchaseLinesMax      = 200
+	SmartOrderItemsMax    = 5000
 	OffersMax             = 50
 	RotateGraceDefault    = 24 * time.Hour
 	RotateGraceMax        = 72 * time.Hour

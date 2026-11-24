@@ -40,6 +40,7 @@ type Repository interface {
 	OrderRepository
 	CodeRepository
 	PurchaseRepository
+	SmartOrderRepository
 	ActivityRepository
 	HealthData(context.Context, Principal) (HealthInfo, error)
 	FindKeyByPrefixAsSystem(context.Context, string) (KeyAuthRow, bool, error)

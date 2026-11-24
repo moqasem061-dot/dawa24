@@ -24,6 +24,7 @@ type Ports struct {
 	Enqueuer      Enqueuer
 	Decider       OrderDecider
 	Placer        PurchasePlacer
+	SmartOrders   SmartOrderDrafter
 }
 
 // OrderDecider confirms or rejects one supplier shipment through the website's
@@ -161,4 +162,30 @@ type PlacedOrder struct {
 	OrderID     int64
 	OrderNumber string
 	Total       money.Amount
+}
+
+// SmartOrderDrafter parks one smart-order run at the column-mapping step for the
+// buyer. The adapter lives in cmd/server; erp sees only this port. It refuses
+// with *Error values: ERP_SMART_ORDER_NOT_ALLOWED when the branch or the
+// organization may not run smart orders, ERP_UNAVAILABLE when it is not wired.
+type SmartOrderDrafter interface {
+	Draft(ctx context.Context, req SmartOrderDraftRequest) (SmartOrderDraft, error)
+}
+
+// SmartOrderDraftRequest is one draft to create. UserID and BranchID are the key's
+// buying user and receiving branch.
+type SmartOrderDraftRequest struct {
+	OrganizationID, UserID, BranchID int64
+	Name                             string
+	Items                            []SmartOrderItem
+}
+
+// SmartOrderDraft is the run the drafter wrote: its public id, run number,
+// state ("draft"), wizard step (2) and creation time.
+type SmartOrderDraft struct {
+	PublicID  string
+	RunNumber string
+	State     string
+	Step      int
+	CreatedAt time.Time
 }

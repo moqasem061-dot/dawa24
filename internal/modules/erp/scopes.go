@@ -6,10 +6,12 @@ const (
 	ScopeOrdersAck      = "erp.orders.ack"
 	ScopeOrdersDecide   = "erp.orders.decide"
 	ScopePurchaseCreate = "erp.po.create"
+	// ScopeSmartOrderWrite lets a key park a smart-order draft (POST /smart-orders).
+	ScopeSmartOrderWrite = "erp.smartorder.write"
 )
 
 func AllScopes() []string {
-	return []string{ScopeProductsSync, ScopeOrdersRead, ScopeOrdersAck, ScopeOrdersDecide, ScopePurchaseCreate}
+	return []string{ScopeProductsSync, ScopeOrdersRead, ScopeOrdersAck, ScopeOrdersDecide, ScopePurchaseCreate, ScopeSmartOrderWrite}
 }
 func DefaultScopes(vendor bool) []string {
 	if vendor {

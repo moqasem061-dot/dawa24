@@ -50,7 +50,7 @@ func mountERP(r chi.Router, cfg *config.Config, log *slog.Logger, deps *dependen
 	if cfg.Env.IsProd() {
 		tag = "live"
 	}
-	erpCfg := erp.Config{Pepper: []byte(cfg.ERP.KeyPepper), Tag: tag, DefaultRate: cfg.ERP.DefaultRate, MaxBatchItems: cfg.ERP.MaxBatchItems, Provider: provider.DefaultProvider}
+	erpCfg := erp.Config{Pepper: []byte(cfg.ERP.KeyPepper), Tag: tag, DefaultRate: cfg.ERP.DefaultRate, MaxBatchItems: cfg.ERP.MaxBatchItems, Provider: provider.DefaultProvider, BaseURL: cfg.BaseURL}
 	repo := erppostgres.New(db)
 	svc := erp.NewService(repo, erpPorts(db, deps, log), erpCfg, log)
 	lim := httpx.NewLazyLimiter(func() *redis.Client {
@@ -86,6 +86,7 @@ func erpPorts(db *database.DB, deps *dependencies, log *slog.Logger) erp.Ports {
 		Enqueuer:      &erpEnqueuer{db: db, log: log},
 		Decider:       deps.erpDecide,
 		Placer:        deps.erpPurchase,
+		SmartOrders:   deps.erpSmartOrder,
 	}
 }
 
