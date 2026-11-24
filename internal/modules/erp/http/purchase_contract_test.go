@@ -23,7 +23,7 @@ func pinKeys(t *testing.T, label string, got map[string]any, want ...string) {
 }
 
 // TestPurchaseContractKeySets pins the exact keys of the S7 replies against the
-// contract (openapi.yaml: OfferList and OrgasoftOrder).
+// contract (openapi.yaml: OfferList and Order).
 func TestPurchaseContractKeySets(t *testing.T) {
 	f := newPurchaseFixture(t)
 

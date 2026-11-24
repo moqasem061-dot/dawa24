@@ -3,7 +3,7 @@ info:
   title: Dawa24 ERP Integration API
   version: "1.0.0"
   description: |
-    Machine API for ERP systems (first consumer: Orgasoft). Arabic is the primary language: every message is `{ar, en}`.
+    Machine API for ERP systems to exchange products, stock and orders with Dawa24. Arabic is the primary language: every message is `{ar, en}`.
 
     **Authentication.** Send `Authorization: Bearer <key>`. A key belongs to one organization and one integration and carries scopes. The organization is always taken from the key.
 
@@ -19,20 +19,26 @@ info:
 
     **Limits.** 600 requests/minute per key by default (adjustable per key), 6 sync batches/minute, 50,000 items and 32 MiB per sync body (gzip accepted with `Content-Encoding: gzip`). On 429 read `Retry-After`.
 
-    Some details are still being confirmed with Orgasoft during integration: product field spellings beyond those in this document, the meaning of `tax`, `isQuota`/`quotaQuantity`, and the shape of the acknowledgement payload.
+    **Acknowledgements.** The acknowledgement payload may be sent in either of the forms shown in the acknowledgement endpoints.
 servers:
   - url: "{baseUrl}/erp/v1"
     variables:
       baseUrl:
-        default: http://localhost:8080
+        default: https://dawa24.example
+        description: Your Dawa24 domain
 security:
   - ApiKey: []
 tags:
   - name: Health
+    description: Check that your key works and see what it may do.
   - name: Products
+    description: Push products and stock, and follow the progress of each sync.
   - name: Sales orders
+    description: Orders that pharmacies placed with you (suppliers).
   - name: Purchase orders
+    description: Orders you place with suppliers (pharmacies).
   - name: Smart orders
+    description: Create a smart-order draft from a product list (pharmacies).
 paths:
   /health:
     get:
@@ -53,7 +59,7 @@ paths:
                   apiVersion: "1.0"
                   serverTime: "2026-11-07T10:15:30Z"
                   organization: { id: 4021, name: { ar: "مؤسسة النور للأدوية", en: "Al Nour Pharma" }, type: vendor }
-                  integration: { provider: orgasoft, status: active }
+                  integration: { provider: your-erp, status: active }
                   key:
                     prefix: k3m9x2pq
                     scopes: [erp.products.sync, erp.orders.read, erp.orders.ack, erp.orders.decide]
@@ -91,7 +97,7 @@ paths:
               camelCase:
                 summary: Two products, camelCase
                 value:
-                  clientBatchId: orga-2026-11-07T10:15
+                  clientBatchId: erp-2026-11-07T10:15
                   items:
                     - externalProductCode: "100245"
                       arName: "بانادول اكسترا 24 قرص"
@@ -170,7 +176,7 @@ paths:
                 requestId: 6c20ab98f1e14d07
                 data:
                   syncId: "4821"
-                  clientBatchId: orga-2026-11-07T10:15
+                  clientBatchId: erp-2026-11-07T10:15
                   state: completed
                   acceptedAt: "2026-11-07T10:15:31Z"
                   startedAt: "2026-11-07T10:15:33Z"
@@ -248,7 +254,7 @@ paths:
       tags: [Sales orders]
       operationId: listSalesOrders
       summary: Orders the supplier received
-      description: "A bare JSON array, one entry per order (the key organization's own shipment of it). Every order is in the shape Orgasoft asked for: `orderId`, `status`, `total`, the `pharmacy*` fields and `items` (`code`, `name`, `qty`, `price`, `discount`), nothing else. `price` is the unit price before discount, `discount` a percentage, and `total` the item totals after discount plus shipping. `pharmacyCode` is your customer code for the pharmacy, null when none is saved. With `state=new`, an order cancelled or rejected before you ever imported it is left out. The next page is in the `X-Next-Cursor` header, absent on the last page. Scope: `erp.orders.read`. Supplier organizations only."
+      description: "A bare JSON array, one entry per order (the key organization's own shipment of it). Every order is in the standard order shape: `orderId`, `status`, `total`, the `pharmacy*` fields and `items` (`code`, `name`, `qty`, `price`, `discount`), nothing else. `price` is the unit price before discount, `discount` a percentage, and `total` the item totals after discount plus shipping. `pharmacyCode` is your customer code for the pharmacy, null when none is saved. With `state=new`, an order cancelled or rejected before you ever imported it is left out. The next page is in the `X-Next-Cursor` header, absent on the last page. Scope: `erp.orders.read`. Supplier organizations only."
       parameters:
         - { $ref: "#/components/parameters/OrderState" }
         - { $ref: "#/components/parameters/From" }
@@ -262,7 +268,7 @@ paths:
             X-Next-Cursor: { schema: { type: string, maxLength: 20 }, description: "The cursor for the next page. Absent on the last page." }
           content:
             application/json:
-              schema: { type: array, items: { $ref: "#/components/schemas/OrgasoftOrder" } }
+              schema: { type: array, items: { $ref: "#/components/schemas/Order" } }
               example:
                 - orderId: 21845
                   status: PENDING
@@ -292,7 +298,7 @@ paths:
           description: The order
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/OrgasoftOrder" }
+              schema: { $ref: "#/components/schemas/Order" }
               example:
                 orderId: 21845
                 status: PENDING
@@ -315,7 +321,7 @@ paths:
       summary: Mark orders as imported
       description: |
         Up to 500 per call. Repeating a call with the same references is safe. A new reference for an order already acknowledged is refused per order (`result: conflict`, `code: ERP_ACK_REFERENCE_CONFLICT`, `existingReference` set). Acknowledging again with the same reference returns `already_acknowledged` and, after the order changed, clears the `changed` flag.
-        Scope: `erp.orders.ack`. Also accepted, as an alternative shape: `{"order_number":"10542","orga_orderID":"ORGA-77123","items":[...]}`; `items` is ignored.
+        Scope: `erp.orders.ack`. Also accepted, as an alternative shape: `{"order_number":"10542","orga_orderID":"ERP-77123","items":[...]}`; `items` is ignored.
       requestBody:
         required: true
         content:
@@ -323,8 +329,8 @@ paths:
             schema: { $ref: "#/components/schemas/AckRequest" }
             example:
               orders:
-                - { orderNumber: "10542", erpReference: "ORGA-77123" }
-                - { orderNumber: "10543", erpReference: "ORGA-77124" }
+                - { orderNumber: "10542", erpReference: "ERP-77123" }
+                - { orderNumber: "10543", erpReference: "ERP-77124" }
       responses:
         "200":
           description: Result per order
@@ -375,7 +381,7 @@ paths:
       tags: [Purchase orders]
       operationId: listPurchaseOrders
       summary: Orders the key organization placed
-      description: "A bare JSON array, one entry per order with the items of every supplier in it. Every order is in the shape Orgasoft asked for: `orderId`, `status`, `total`, the `pharmacy*` fields and `items` (`code`, `name`, `qty`, `price`, `discount`), nothing else. `price` is the unit price before discount, `discount` a percentage, and `total` the item totals after discount plus shipping. The `pharmacy*` fields describe your own ordering pharmacy, `pharmacyCode` is null, and `code` is the item code your ERP sent when it placed the order. With `state=new`, an order cancelled before you ever imported it is left out. The next page is in the `X-Next-Cursor` header, absent on the last page. Scope: `erp.orders.read`. Pharmacies and suppliers."
+      description: "A bare JSON array, one entry per order with the items of every supplier in it. Every order is in the standard order shape: `orderId`, `status`, `total`, the `pharmacy*` fields and `items` (`code`, `name`, `qty`, `price`, `discount`), nothing else. `price` is the unit price before discount, `discount` a percentage, and `total` the item totals after discount plus shipping. The `pharmacy*` fields describe your own ordering pharmacy, `pharmacyCode` is null, and `code` is the item code your ERP sent when it placed the order. With `state=new`, an order cancelled before you ever imported it is left out. The next page is in the `X-Next-Cursor` header, absent on the last page. Scope: `erp.orders.read`. Pharmacies and suppliers."
       parameters:
         - { $ref: "#/components/parameters/OrderState" }
         - { $ref: "#/components/parameters/From" }
@@ -389,7 +395,7 @@ paths:
             X-Next-Cursor: { schema: { type: string, maxLength: 20 }, description: "The cursor for the next page. Absent on the last page." }
           content:
             application/json:
-              schema: { type: array, items: { $ref: "#/components/schemas/OrgasoftOrder" } }
+              schema: { type: array, items: { $ref: "#/components/schemas/Order" } }
               example:
                 - orderId: 21846
                   status: CONFIRMED
@@ -415,7 +421,7 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/PurchaseRequest" }
             example:
-              externalReference: ORGA-PO-2026-000451
+              externalReference: ERP-PO-2026-000451
               notes: "توريد الأسبوع"
               items:
                 - { variantId: "91530", qty: 12, unitPrice: "48.00", code: 100001 }
@@ -424,7 +430,7 @@ paths:
           description: Created. The order as a bare object, in the same shape as the list.
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/OrgasoftOrder" }
+              schema: { $ref: "#/components/schemas/Order" }
               example:
                 orderId: 21846
                 status: CONFIRMED
@@ -441,7 +447,7 @@ paths:
           description: Same externalReference sent before; the original order is returned. The order as a bare object, in the same shape as the list.
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/OrgasoftOrder" }
+              schema: { $ref: "#/components/schemas/Order" }
               example:
                 orderId: 21846
                 status: CONFIRMED
@@ -480,7 +486,7 @@ paths:
           description: The order
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/OrgasoftOrder" }
+              schema: { $ref: "#/components/schemas/Order" }
               example:
                 orderId: 21846
                 status: CONFIRMED
@@ -507,7 +513,7 @@ paths:
             schema: { $ref: "#/components/schemas/AckRequest" }
             example:
               orders:
-                - { orderNumber: "20871", erpReference: "ORGA-PO-2026-000451" }
+                - { orderNumber: "20871", erpReference: "ERP-PO-2026-000451" }
       responses:
         "200":
           description: Result per order
@@ -639,7 +645,7 @@ paths:
                     inStock: true
 components:
   securitySchemes:
-    ApiKey: { type: http, scheme: bearer, description: "Key shown once when the owner creates it, format d24_<live|test>_<prefix>_<secret>" }
+    ApiKey: { type: http, scheme: bearer, description: "Send `Authorization: Bearer <key>`. The key is shown once when the owner creates it, format d24_<live|test>_<prefix>_<secret>" }
   parameters:
     SyncId: { name: syncId, in: path, required: true, schema: { type: string, pattern: "^[0-9]{1,20}$" }, description: "The sync id from the 202 answer, a decimal number. The UUID form that earlier syncs were given is still accepted." }
     OrderNumber: { name: orderNumber, in: path, required: true, schema: { type: string, maxLength: 32 } }
@@ -712,11 +718,11 @@ components:
     ProductItem:
       type: object
       description: |
-        Field names follow the Orgasoft samples in this document. Input accepts camelCase and PascalCase, with the first letter case ignored.
+        Field names follow the samples in this document. Input accepts camelCase and PascalCase, with the first letter case ignored.
       required: [externalProductCode, arName, publicPrice, stock]
       properties:
-        externalProductCode: { type: [string, integer], maxLength: 64, description: "Orgasoft's code. One code is one sellable item per tenant." }
-        arName: { type: string, maxLength: 200, description: "Arabic name, as Orgasoft sends it." }
+        externalProductCode: { type: [string, integer], maxLength: 64, description: "Your ERP's product code. One code is one sellable item per organization." }
+        arName: { type: string, maxLength: 200, description: "Arabic name, as your ERP sends it." }
         barcode: { type: string, pattern: '^[0-9]{1,32}$' }
         publicPrice: { type: [string, number], description: "Public price. At most 2 decimals." }
         discount: { type: [string, number], minimum: 0, maximum: 100, description: Percent off the public price. }
@@ -897,9 +903,9 @@ components:
               qty: { type: integer, minimum: 1, maximum: 100000, description: "Also accepted as quantity." }
               unitPrice: { type: [string, number], description: Optional check against Dawa24's price. }
               code: { type: [string, integer], maxLength: 64, description: "Optional. Your own item code for this product; every order read shows it back as the item code. Also accepted as itemId or itemCode." }
-    OrgasoftOrder:
+    Order:
       type: object
-      description: "One order in the shape Orgasoft asked for, used by every order read and by purchase creation. Field order is the wire order. Sales: one entry per supplier shipment. Purchase: one entry per order. Identifiers are a JSON number when they are plain digits (no leading zero), a string otherwise, and null when empty."
+      description: "One order in the standard order shape, used by every order read and by purchase creation. Field order is the wire order. Sales: one entry per supplier shipment. Purchase: one entry per order. Identifiers are a JSON number when they are plain digits (no leading zero), a string otherwise, and null when empty."
       required: [orderId, status, total, pharmacyId, pharmacyName, pharmacyCode, pharmacyNumber, pharmacyCity, pharmacyAddress, items]
       properties:
         orderId: { type: [integer, string] }

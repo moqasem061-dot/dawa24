@@ -1,13 +1,13 @@
 # Dawa24 ERP Integration API
 
-This page explains how to connect an ERP system to Dawa24. The partner contract is
-`internal/modules/erp/http/spec/openapi.yaml` (served at `GET /erp/v1/openapi.yaml`).
+This page explains how to connect an ERP system to Dawa24.
+The machine-readable contract is served at `GET /erp/v1/openapi.yaml` on your Dawa24 domain.
 The Postman collection `dawa24-erp.postman_collection.json` runs the whole journey.
 
 ## العربية
 
 ### ما هذه الواجهة؟
-واجهة برمجية تسمح لنظام المورّد (مثل Orgasoft) بإرسال الأصناف والمخزون، وقراءة طلبات
+واجهة برمجية تسمح لنظام المورّد بإرسال الأصناف والمخزون، وقراءة طلبات
 الصرف، وتأكيد استلامها، وقبول الطلب أو رفضه. كل المفاتيح تعمل لمنشأة واحدة فقط.
 
 ### 1. احصل على مفتاح
@@ -70,7 +70,7 @@ The Postman collection `dawa24-erp.postman_collection.json` runs the whole journ
 ## English
 
 ### What this API is
-A machine API that lets a supplier's ERP (first consumer: Orgasoft) push products and stock,
+A machine API that lets a supplier's ERP push products and stock,
 read the orders it received, acknowledge them, and confirm or reject them. A key belongs to
 one organization, and every call sees only that organization's data.
 
@@ -153,7 +153,7 @@ The overall state of a batch: `queued`, `processing`, `completed` or `failed`. A
 The result of each item in a batch. Filter with `state=pending|created|updated|unchanged|needs_review|failed`; page with `cursor` and `limit` (default 1000, maximum 5000).
 
 #### GET /erp/v1/orders/sales
-The orders the supplier received (scope `erp.orders.read`), as a bare JSON array in the shape Orgasoft asked for: `orderId`, `status`, `total`, `pharmacyId`, `pharmacyName`, `pharmacyCode`, `pharmacyNumber`, `pharmacyCity`, `pharmacyAddress` and `items` (`code`, `name`, `qty`, `price` before discount, `discount` as a percent), nothing else. `total` is the item totals after discount plus shipping. The next page is in the `X-Next-Cursor` header, absent on the last page. Money keeps its two decimals (`265.00`). Each order carries only the
+The orders the supplier received (scope `erp.orders.read`), as a bare JSON array in the standard order shape: `orderId`, `status`, `total`, `pharmacyId`, `pharmacyName`, `pharmacyCode`, `pharmacyNumber`, `pharmacyCity`, `pharmacyAddress` and `items` (`code`, `name`, `qty`, `price` before discount, `discount` as a percent), nothing else. `total` is the item totals after discount plus shipping. The next page is in the `X-Next-Cursor` header, absent on the last page. Money keeps its two decimals (`265.00`). Each order carries only the
 supplier's own part (its shipment); `pharmacyCode` is your customer code for the pharmacy, null when none is saved.
 Filter with `state=new|imported|changed|all` (default `new`; an order cancelled or rejected before you imported it is left out of `new`); page with `cursor` and `limit` (default 100, maximum 500).
 

@@ -1,4 +1,4 @@
-"""Build the partner-facing, plain-language Postman collection for Orgasoft from the Dawa24 ERP contract.
+"""Build the partner-facing, plain-language Postman collection for ERP partners from the Dawa24 ERP contract.
 
 Requests, bodies and saved replies come from openapi.yaml (the contract the server is tested against);
 the explanations are hand-written here in simple Arabic and English.
@@ -6,7 +6,7 @@ the explanations are hand-written here in simple Arabic and English.
 import json, re, sys, uuid, yaml
 
 src, outdir, catalog = sys.argv[1], sys.argv[2], sys.argv[3]
-# The server's own error messages (internal/shared/i18n/catalog_erp.go), so examples show exactly what is sent.
+# The server's own error messages (the error catalog), so examples show exactly what is sent.
 MSG = {k: (ar, en) for k, ar, en in re.findall(r'addKey\(e, "erp\.err\.([a-z_]+)", "erp", "([^"]*)", "([^"]*)"', open(catalog, encoding="utf-8").read())}
 
 AUTH = [(401, "Wrong or missing key", "ERP_AUTH_INVALID", None),
@@ -117,7 +117,7 @@ PLAN = [
     ]),
     ("03 Sales orders - طلبات البيع", "Orders that pharmacies placed with you. / الطلبات التي أرسلتها الصيدليات إليك.", [
         ("GET", "/orders/sales", "1. Get new orders - جلب الطلبات الجديدة",
-         "**What it does:** lists orders pharmacies placed with you, as a plain list in the layout Orgasoft asked for: "
+         "**What it does:** lists orders pharmacies placed with you, as a plain list in the standard order layout: "
          "`orderId`, `status`, `total`, the pharmacy's id, name, code, phone, city and address, and `items` with each item's "
          "`code`, `name`, `qty`, `price` (before discount) and `discount` (percent). Keep `state=new` to get only orders you "
          "have not imported yet; an order cancelled before you imported it is left out.\n\n**When:** every few minutes.\n\n"
@@ -185,7 +185,7 @@ PLAN = [
     ]),
 ]
 
-INTRO = """**Dawa24 ERP API — for Orgasoft**
+INTRO = """**Dawa24 ERP API — for ERP partners**
 
 **How to read this collection (no server needed):**
 1. Click a request on the left.
@@ -314,13 +314,13 @@ for folder, note, reqs in PLAN:
     ex_count += sum(len(b["response"]) for b in built)
     items.append({"name": folder, "description": note, "item": built})
 
-coll = {"info": {"_postman_id": str(uuid.uuid4()), "name": "Dawa24 ERP API for Orgasoft", "description": INTRO,
+coll = {"info": {"_postman_id": "047ad3df-a0c9-41c6-a510-72baa4a50fd9", "name": "Dawa24 ERP API", "description": INTRO,
                  "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"},
         "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{apiKey}}", "type": "string"}]},
         "item": items, "variable": [{"key": "syncId", "value": ""}]}
-env = {"id": str(uuid.uuid4()), "name": "Dawa24 ERP - test server", "_postman_variable_scope": "environment",
-       "values": [{"key": "baseUrl", "value": "PUT-TEST-SERVER-ADDRESS-HERE", "enabled": True},
+env = {"id": "d4f1c8a7-58b5-4c98-af29-939131f27ecd", "name": "Dawa24 ERP - test server", "_postman_variable_scope": "environment",
+       "values": [{"key": "baseUrl", "value": "https://dawa24.example", "enabled": True},
                   {"key": "apiKey", "value": "PUT-YOUR-API-KEY-HERE", "type": "secret", "enabled": True}]}
-json.dump(coll, open(f"{outdir}/Dawa24-ERP-API.postman_collection.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
-json.dump(env, open(f"{outdir}/Dawa24-ERP-test.postman_environment.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+json.dump(coll, open(f"{outdir}/dawa24-erp.postman_collection.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+json.dump(env, open(f"{outdir}/dawa24-erp.postman_environment.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
 print(f"{count} requests, {ex_count} saved replies")

@@ -1,8 +1,8 @@
 {
   "info": {
     "_postman_id": "047ad3df-a0c9-41c6-a510-72baa4a50fd9",
-    "name": "Dawa24 ERP API for Orgasoft",
-    "description": "**Dawa24 ERP API — for Orgasoft**\n\n**How to read this collection (no server needed):**\n1. Click a request on the left.\n2. Read the explanation on the right.\n3. Open the **Body** tab to see exactly what to send.\n4. Click **Examples** (top right) to see exactly what Dawa24 replies — for success and for each error.\n\n**How to run it (when Dawa24 gives you a test server and a key):**\n1. Choose the environment **Dawa24 ERP - test server** (top right).\n2. Put the server address in `baseUrl` and your key in `apiKey`. Nothing else to change.\n3. Run **01 Start here → Check my API key**. If it says `\"status\": \"ok\"`, you are connected.\n\n**Rules that apply to every request:**\n- Your key goes in the header `Authorization: Bearer <key>` (already set up here).\n- Every reply has `\"status\": \"ok\"` or `\"status\": \"error\"`. Errors have a `code` and a message in Arabic and English.\n- Prices are text with at most 2 decimals, like `\"125.50\"`. Discount and tax are percents.\n- Up to 600 requests per minute. If you get error 429, wait the seconds in the `Retry-After` header.\n- Keep the `requestId` from the reply when you report a problem — it lets us find your request.\n\n---\n\n**طريقة قراءة المجموعة (بدون سيرفر):** اضغط على أي طلب، اقرأ الشرح، افتح تبويب **Body** لترى ما يجب إرساله، واضغط **Examples** لترى رد دواء24 بالضبط في حالة النجاح وكل خطأ.\n\n**طريقة التشغيل (عندما نرسل لكم سيرفر تجريبي ومفتاح):** اختر البيئة **Dawa24 ERP - test server**، ضع عنوان السيرفر في `baseUrl` والمفتاح في `apiKey`، ثم شغّل **Check my API key**. إذا ظهر `\"status\": \"ok\"` فالربط يعمل.\n\n**قواعد عامة:** المفتاح يُرسل في `Authorization: Bearer`. كل رد فيه `status` ورسائل الخطأ بالعربي والإنجليزي. الأسعار بحد أقصى رقمين عشريين. احتفظوا بـ `requestId` عند الإبلاغ عن مشكلة.",
+    "name": "Dawa24 ERP API",
+    "description": "**Dawa24 ERP API — for ERP partners**\n\n**How to read this collection (no server needed):**\n1. Click a request on the left.\n2. Read the explanation on the right.\n3. Open the **Body** tab to see exactly what to send.\n4. Click **Examples** (top right) to see exactly what Dawa24 replies — for success and for each error.\n\n**How to run it (when Dawa24 gives you a test server and a key):**\n1. Choose the environment **Dawa24 ERP - test server** (top right).\n2. Put the server address in `baseUrl` and your key in `apiKey`. Nothing else to change.\n3. Run **01 Start here → Check my API key**. If it says `\"status\": \"ok\"`, you are connected.\n\n**Rules that apply to every request:**\n- Your key goes in the header `Authorization: Bearer <key>` (already set up here).\n- Every reply has `\"status\": \"ok\"` or `\"status\": \"error\"`. Errors have a `code` and a message in Arabic and English.\n- Prices are text with at most 2 decimals, like `\"125.50\"`. Discount and tax are percents.\n- Up to 600 requests per minute. If you get error 429, wait the seconds in the `Retry-After` header.\n- Keep the `requestId` from the reply when you report a problem — it lets us find your request.\n\n---\n\n**طريقة قراءة المجموعة (بدون سيرفر):** اضغط على أي طلب، اقرأ الشرح، افتح تبويب **Body** لترى ما يجب إرساله، واضغط **Examples** لترى رد دواء24 بالضبط في حالة النجاح وكل خطأ.\n\n**طريقة التشغيل (عندما نرسل لكم سيرفر تجريبي ومفتاح):** اختر البيئة **Dawa24 ERP - test server**، ضع عنوان السيرفر في `baseUrl` والمفتاح في `apiKey`، ثم شغّل **Check my API key**. إذا ظهر `\"status\": \"ok\"` فالربط يعمل.\n\n**قواعد عامة:** المفتاح يُرسل في `Authorization: Bearer`. كل رد فيه `status` ورسائل الخطأ بالعربي والإنجليزي. الأسعار بحد أقصى رقمين عشريين. احتفظوا بـ `requestId` عند الإبلاغ عن مشكلة.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -75,7 +75,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"status\": \"ok\",\n  \"requestId\": \"9f2c41d07a3b4e55\",\n  \"data\": {\n    \"apiVersion\": \"1.0\",\n    \"serverTime\": \"2026-11-07T10:15:30Z\",\n    \"organization\": {\n      \"id\": 4021,\n      \"name\": {\n        \"ar\": \"مؤسسة النور للأدوية\",\n        \"en\": \"Al Nour Pharma\"\n      },\n      \"type\": \"vendor\"\n    },\n    \"integration\": {\n      \"provider\": \"orgasoft\",\n      \"status\": \"active\"\n    },\n    \"key\": {\n      \"prefix\": \"k3m9x2pq\",\n      \"scopes\": [\n        \"erp.products.sync\",\n        \"erp.orders.read\",\n        \"erp.orders.ack\",\n        \"erp.orders.decide\"\n      ],\n      \"warehouse\": {\n        \"id\": 811,\n        \"name\": \"المستودع الرئيسي\"\n      },\n      \"branch\": {\n        \"id\": 977\n      },\n      \"rateLimitPerMinute\": 600,\n      \"expiresAt\": null\n    }\n  }\n}"
+              "body": "{\n  \"status\": \"ok\",\n  \"requestId\": \"9f2c41d07a3b4e55\",\n  \"data\": {\n    \"apiVersion\": \"1.0\",\n    \"serverTime\": \"2026-11-07T10:15:30Z\",\n    \"organization\": {\n      \"id\": 4021,\n      \"name\": {\n        \"ar\": \"مؤسسة النور للأدوية\",\n        \"en\": \"Al Nour Pharma\"\n      },\n      \"type\": \"vendor\"\n    },\n    \"integration\": {\n      \"provider\": \"your-erp\",\n      \"status\": \"active\"\n    },\n    \"key\": {\n      \"prefix\": \"k3m9x2pq\",\n      \"scopes\": [\n        \"erp.products.sync\",\n        \"erp.orders.read\",\n        \"erp.orders.ack\",\n        \"erp.orders.decide\"\n      ],\n      \"warehouse\": {\n        \"id\": 811,\n        \"name\": \"المستودع الرئيسي\"\n      },\n      \"branch\": {\n        \"id\": 977\n      },\n      \"rateLimitPerMinute\": 600,\n      \"expiresAt\": null\n    }\n  }\n}"
             },
             {
               "name": "401 Wrong or missing key",
@@ -196,7 +196,7 @@
             "description": "**What it does:** sends your products to Dawa24.\n\n**Full list or only changes?** Both work. Dawa24 compares every product with the last data it received and applies only real changes. A product you do not send is left as it is (never deleted). To show a product as out of stock, send `stock: 0`.\n\n**Fields:**\n| Field | Required | Meaning |\n|---|---|---|\n| externalProductCode | yes | Your product code |\n| arName | yes | Arabic name |\n| publicPrice | yes | Public price, max 2 decimals (62.50) |\n| stock | yes | Quantity available |\n| barcode | no | Barcode |\n| discount | no | Discount percent (12.5 = 12.5%) |\n| tax | no | Tax percent |\n| expiryDate | no | YYYY-MM-DD |\n| isQuota / quotaQuantity | no | Limit how much one pharmacy branch can buy |\n\nField names can start with a small or capital letter (`arName` or `ArName`). Up to 50,000 products per request.\n\n**The reply** gives a `syncId`. Use it in the next two requests (it is filled in automatically).\n\n**ماذا يفعل:** يرسل أصنافك إلى دواء24. يمكنك إرسال القائمة كاملة أو المتغير فقط، ودواء24 يطبق التغييرات الحقيقية فقط. الصنف الذي لا ترسله يبقى كما هو ولا يُحذف. لإظهار الصنف غير متوفر أرسل الرصيد 0.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"clientBatchId\": \"orga-2026-11-07T10:15\",\n  \"items\": [\n    {\n      \"externalProductCode\": \"100245\",\n      \"arName\": \"بانادول اكسترا 24 قرص\",\n      \"barcode\": \"6221024000123\",\n      \"publicPrice\": 62.5,\n      \"discount\": 12.5,\n      \"tax\": 0,\n      \"stock\": 340,\n      \"expiryDate\": \"2027-09-30\",\n      \"isQuota\": true,\n      \"quotaQuantity\": 20\n    },\n    {\n      \"externalProductCode\": \"100311\",\n      \"arName\": \"فيتامين د 50000 وحدة\",\n      \"publicPrice\": 95,\n      \"stock\": 0\n    }\n  ]\n}",
+              "raw": "{\n  \"clientBatchId\": \"erp-2026-11-07T10:15\",\n  \"items\": [\n    {\n      \"externalProductCode\": \"100245\",\n      \"arName\": \"بانادول اكسترا 24 قرص\",\n      \"barcode\": \"6221024000123\",\n      \"publicPrice\": 62.5,\n      \"discount\": 12.5,\n      \"tax\": 0,\n      \"stock\": 340,\n      \"expiryDate\": \"2027-09-30\",\n      \"isQuota\": true,\n      \"quotaQuantity\": 20\n    },\n    {\n      \"externalProductCode\": \"100311\",\n      \"arName\": \"فيتامين د 50000 وحدة\",\n      \"publicPrice\": 95,\n      \"stock\": 0\n    }\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -238,7 +238,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"clientBatchId\": \"orga-2026-11-07T10:15\",\n  \"items\": [\n    {\n      \"externalProductCode\": \"100245\",\n      \"arName\": \"بانادول اكسترا 24 قرص\",\n      \"barcode\": \"6221024000123\",\n      \"publicPrice\": 62.5,\n      \"discount\": 12.5,\n      \"tax\": 0,\n      \"stock\": 340,\n      \"expiryDate\": \"2027-09-30\",\n      \"isQuota\": true,\n      \"quotaQuantity\": 20\n    },\n    {\n      \"externalProductCode\": \"100311\",\n      \"arName\": \"فيتامين د 50000 وحدة\",\n      \"publicPrice\": 95,\n      \"stock\": 0\n    }\n  ]\n}",
+                  "raw": "{\n  \"clientBatchId\": \"erp-2026-11-07T10:15\",\n  \"items\": [\n    {\n      \"externalProductCode\": \"100245\",\n      \"arName\": \"بانادول اكسترا 24 قرص\",\n      \"barcode\": \"6221024000123\",\n      \"publicPrice\": 62.5,\n      \"discount\": 12.5,\n      \"tax\": 0,\n      \"stock\": 340,\n      \"expiryDate\": \"2027-09-30\",\n      \"isQuota\": true,\n      \"quotaQuantity\": 20\n    },\n    {\n      \"externalProductCode\": \"100311\",\n      \"arName\": \"فيتامين د 50000 وحدة\",\n      \"publicPrice\": 95,\n      \"stock\": 0\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -290,7 +290,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"clientBatchId\": \"orga-2026-11-07T10:15\",\n  \"items\": [\n    {\n      \"externalProductCode\": \"100245\",\n      \"arName\": \"بانادول اكسترا 24 قرص\",\n      \"barcode\": \"6221024000123\",\n      \"publicPrice\": 62.5,\n      \"discount\": 12.5,\n      \"tax\": 0,\n      \"stock\": 340,\n      \"expiryDate\": \"2027-09-30\",\n      \"isQuota\": true,\n      \"quotaQuantity\": 20\n    },\n    {\n      \"externalProductCode\": \"100311\",\n      \"arName\": \"فيتامين د 50000 وحدة\",\n      \"publicPrice\": 95,\n      \"stock\": 0\n    }\n  ]\n}",
+                  "raw": "{\n  \"clientBatchId\": \"erp-2026-11-07T10:15\",\n  \"items\": [\n    {\n      \"externalProductCode\": \"100245\",\n      \"arName\": \"بانادول اكسترا 24 قرص\",\n      \"barcode\": \"6221024000123\",\n      \"publicPrice\": 62.5,\n      \"discount\": 12.5,\n      \"tax\": 0,\n      \"stock\": 340,\n      \"expiryDate\": \"2027-09-30\",\n      \"isQuota\": true,\n      \"quotaQuantity\": 20\n    },\n    {\n      \"externalProductCode\": \"100311\",\n      \"arName\": \"فيتامين د 50000 وحدة\",\n      \"publicPrice\": 95,\n      \"stock\": 0\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -342,7 +342,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"clientBatchId\": \"orga-2026-11-07T10:15\",\n  \"items\": [\n    {\n      \"externalProductCode\": \"100245\",\n      \"arName\": \"بانادول اكسترا 24 قرص\",\n      \"barcode\": \"6221024000123\",\n      \"publicPrice\": 62.5,\n      \"discount\": 12.5,\n      \"tax\": 0,\n      \"stock\": 340,\n      \"expiryDate\": \"2027-09-30\",\n      \"isQuota\": true,\n      \"quotaQuantity\": 20\n    },\n    {\n      \"externalProductCode\": \"100311\",\n      \"arName\": \"فيتامين د 50000 وحدة\",\n      \"publicPrice\": 95,\n      \"stock\": 0\n    }\n  ]\n}",
+                  "raw": "{\n  \"clientBatchId\": \"erp-2026-11-07T10:15\",\n  \"items\": [\n    {\n      \"externalProductCode\": \"100245\",\n      \"arName\": \"بانادول اكسترا 24 قرص\",\n      \"barcode\": \"6221024000123\",\n      \"publicPrice\": 62.5,\n      \"discount\": 12.5,\n      \"tax\": 0,\n      \"stock\": 340,\n      \"expiryDate\": \"2027-09-30\",\n      \"isQuota\": true,\n      \"quotaQuantity\": 20\n    },\n    {\n      \"externalProductCode\": \"100311\",\n      \"arName\": \"فيتامين د 50000 وحدة\",\n      \"publicPrice\": 95,\n      \"stock\": 0\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -394,7 +394,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"clientBatchId\": \"orga-2026-11-07T10:15\",\n  \"items\": [\n    {\n      \"externalProductCode\": \"100245\",\n      \"arName\": \"بانادول اكسترا 24 قرص\",\n      \"barcode\": \"6221024000123\",\n      \"publicPrice\": 62.5,\n      \"discount\": 12.5,\n      \"tax\": 0,\n      \"stock\": 340,\n      \"expiryDate\": \"2027-09-30\",\n      \"isQuota\": true,\n      \"quotaQuantity\": 20\n    },\n    {\n      \"externalProductCode\": \"100311\",\n      \"arName\": \"فيتامين د 50000 وحدة\",\n      \"publicPrice\": 95,\n      \"stock\": 0\n    }\n  ]\n}",
+                  "raw": "{\n  \"clientBatchId\": \"erp-2026-11-07T10:15\",\n  \"items\": [\n    {\n      \"externalProductCode\": \"100245\",\n      \"arName\": \"بانادول اكسترا 24 قرص\",\n      \"barcode\": \"6221024000123\",\n      \"publicPrice\": 62.5,\n      \"discount\": 12.5,\n      \"tax\": 0,\n      \"stock\": 340,\n      \"expiryDate\": \"2027-09-30\",\n      \"isQuota\": true,\n      \"quotaQuantity\": 20\n    },\n    {\n      \"externalProductCode\": \"100311\",\n      \"arName\": \"فيتامين د 50000 وحدة\",\n      \"publicPrice\": 95,\n      \"stock\": 0\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -446,7 +446,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"clientBatchId\": \"orga-2026-11-07T10:15\",\n  \"items\": [\n    {\n      \"externalProductCode\": \"100245\",\n      \"arName\": \"بانادول اكسترا 24 قرص\",\n      \"barcode\": \"6221024000123\",\n      \"publicPrice\": 62.5,\n      \"discount\": 12.5,\n      \"tax\": 0,\n      \"stock\": 340,\n      \"expiryDate\": \"2027-09-30\",\n      \"isQuota\": true,\n      \"quotaQuantity\": 20\n    },\n    {\n      \"externalProductCode\": \"100311\",\n      \"arName\": \"فيتامين د 50000 وحدة\",\n      \"publicPrice\": 95,\n      \"stock\": 0\n    }\n  ]\n}",
+                  "raw": "{\n  \"clientBatchId\": \"erp-2026-11-07T10:15\",\n  \"items\": [\n    {\n      \"externalProductCode\": \"100245\",\n      \"arName\": \"بانادول اكسترا 24 قرص\",\n      \"barcode\": \"6221024000123\",\n      \"publicPrice\": 62.5,\n      \"discount\": 12.5,\n      \"tax\": 0,\n      \"stock\": 340,\n      \"expiryDate\": \"2027-09-30\",\n      \"isQuota\": true,\n      \"quotaQuantity\": 20\n    },\n    {\n      \"externalProductCode\": \"100311\",\n      \"arName\": \"فيتامين د 50000 وحدة\",\n      \"publicPrice\": 95,\n      \"stock\": 0\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -498,7 +498,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"clientBatchId\": \"orga-2026-11-07T10:15\",\n  \"items\": [\n    {\n      \"externalProductCode\": \"100245\",\n      \"arName\": \"بانادول اكسترا 24 قرص\",\n      \"barcode\": \"6221024000123\",\n      \"publicPrice\": 62.5,\n      \"discount\": 12.5,\n      \"tax\": 0,\n      \"stock\": 340,\n      \"expiryDate\": \"2027-09-30\",\n      \"isQuota\": true,\n      \"quotaQuantity\": 20\n    },\n    {\n      \"externalProductCode\": \"100311\",\n      \"arName\": \"فيتامين د 50000 وحدة\",\n      \"publicPrice\": 95,\n      \"stock\": 0\n    }\n  ]\n}",
+                  "raw": "{\n  \"clientBatchId\": \"erp-2026-11-07T10:15\",\n  \"items\": [\n    {\n      \"externalProductCode\": \"100245\",\n      \"arName\": \"بانادول اكسترا 24 قرص\",\n      \"barcode\": \"6221024000123\",\n      \"publicPrice\": 62.5,\n      \"discount\": 12.5,\n      \"tax\": 0,\n      \"stock\": 340,\n      \"expiryDate\": \"2027-09-30\",\n      \"isQuota\": true,\n      \"quotaQuantity\": 20\n    },\n    {\n      \"externalProductCode\": \"100311\",\n      \"arName\": \"فيتامين د 50000 وحدة\",\n      \"publicPrice\": 95,\n      \"stock\": 0\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -550,7 +550,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"clientBatchId\": \"orga-2026-11-07T10:15\",\n  \"items\": [\n    {\n      \"externalProductCode\": \"100245\",\n      \"arName\": \"بانادول اكسترا 24 قرص\",\n      \"barcode\": \"6221024000123\",\n      \"publicPrice\": 62.5,\n      \"discount\": 12.5,\n      \"tax\": 0,\n      \"stock\": 340,\n      \"expiryDate\": \"2027-09-30\",\n      \"isQuota\": true,\n      \"quotaQuantity\": 20\n    },\n    {\n      \"externalProductCode\": \"100311\",\n      \"arName\": \"فيتامين د 50000 وحدة\",\n      \"publicPrice\": 95,\n      \"stock\": 0\n    }\n  ]\n}",
+                  "raw": "{\n  \"clientBatchId\": \"erp-2026-11-07T10:15\",\n  \"items\": [\n    {\n      \"externalProductCode\": \"100245\",\n      \"arName\": \"بانادول اكسترا 24 قرص\",\n      \"barcode\": \"6221024000123\",\n      \"publicPrice\": 62.5,\n      \"discount\": 12.5,\n      \"tax\": 0,\n      \"stock\": 340,\n      \"expiryDate\": \"2027-09-30\",\n      \"isQuota\": true,\n      \"quotaQuantity\": 20\n    },\n    {\n      \"externalProductCode\": \"100311\",\n      \"arName\": \"فيتامين د 50000 وحدة\",\n      \"publicPrice\": 95,\n      \"stock\": 0\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -654,7 +654,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"status\": \"ok\",\n  \"requestId\": \"6c20ab98f1e14d07\",\n  \"data\": {\n    \"syncId\": \"4821\",\n    \"clientBatchId\": \"orga-2026-11-07T10:15\",\n    \"state\": \"completed\",\n    \"acceptedAt\": \"2026-11-07T10:15:31Z\",\n    \"startedAt\": \"2026-11-07T10:15:33Z\",\n    \"finishedAt\": \"2026-11-07T10:15:35Z\",\n    \"itemCount\": 2,\n    \"counts\": {\n      \"created\": 1,\n      \"updated\": 0,\n      \"unchanged\": 0,\n      \"needsReview\": 1,\n      \"failed\": 0\n    },\n    \"results\": {\n      \"linked\": {\n        \"count\": 1,\n        \"items\": [\n          {\n            \"position\": 0,\n            \"externalProductCode\": \"100245\",\n            \"state\": \"created\",\n            \"linked\": true,\n            \"dawa24VariantId\": 91530,\n            \"productName\": {\n              \"ar\": \"بانادول اكسترا 24 قرص\",\n              \"en\": \"Panadol Extra 24 tablets\"\n            },\n            \"code\": null,\n            \"message\": null\n          }\n        ],\n        \"more\": false,\n        \"next\": \"/erp/v1/products/sync/4821/items?state=linked\"\n      },\n      \"needsReview\": {\n        \"count\": 1,\n        \"items\": [\n          {\n            \"position\": 1,\n            \"externalProductCode\": \"100311\",\n            \"state\": \"needs_review\",\n            \"linked\": false,\n            \"dawa24VariantId\": null,\n            \"productName\": null,\n            \"code\": \"ERP_ITEM_MATCH_REVIEW\",\n            \"message\": {\n              \"ar\": \"الصنف يحتاج مراجعة المورد لتحديد المنتج الصحيح.\",\n              \"en\": \"The item needs the supplier to pick the right product.\"\n            }\n          }\n        ],\n        \"more\": false,\n        \"next\": \"/erp/v1/products/sync/4821/items?state=needs_review\"\n      },\n      \"failed\": {\n        \"count\": 0,\n        \"items\": [],\n        \"more\": false,\n        \"next\": \"/erp/v1/products/sync/4821/items?state=failed\"\n      }\n    }\n  }\n}"
+              "body": "{\n  \"status\": \"ok\",\n  \"requestId\": \"6c20ab98f1e14d07\",\n  \"data\": {\n    \"syncId\": \"4821\",\n    \"clientBatchId\": \"erp-2026-11-07T10:15\",\n    \"state\": \"completed\",\n    \"acceptedAt\": \"2026-11-07T10:15:31Z\",\n    \"startedAt\": \"2026-11-07T10:15:33Z\",\n    \"finishedAt\": \"2026-11-07T10:15:35Z\",\n    \"itemCount\": 2,\n    \"counts\": {\n      \"created\": 1,\n      \"updated\": 0,\n      \"unchanged\": 0,\n      \"needsReview\": 1,\n      \"failed\": 0\n    },\n    \"results\": {\n      \"linked\": {\n        \"count\": 1,\n        \"items\": [\n          {\n            \"position\": 0,\n            \"externalProductCode\": \"100245\",\n            \"state\": \"created\",\n            \"linked\": true,\n            \"dawa24VariantId\": 91530,\n            \"productName\": {\n              \"ar\": \"بانادول اكسترا 24 قرص\",\n              \"en\": \"Panadol Extra 24 tablets\"\n            },\n            \"code\": null,\n            \"message\": null\n          }\n        ],\n        \"more\": false,\n        \"next\": \"/erp/v1/products/sync/4821/items?state=linked\"\n      },\n      \"needsReview\": {\n        \"count\": 1,\n        \"items\": [\n          {\n            \"position\": 1,\n            \"externalProductCode\": \"100311\",\n            \"state\": \"needs_review\",\n            \"linked\": false,\n            \"dawa24VariantId\": null,\n            \"productName\": null,\n            \"code\": \"ERP_ITEM_MATCH_REVIEW\",\n            \"message\": {\n              \"ar\": \"الصنف يحتاج مراجعة المورد لتحديد المنتج الصحيح.\",\n              \"en\": \"The item needs the supplier to pick the right product.\"\n            }\n          }\n        ],\n        \"more\": false,\n        \"next\": \"/erp/v1/products/sync/4821/items?state=needs_review\"\n      },\n      \"failed\": {\n        \"count\": 0,\n        \"items\": [],\n        \"more\": false,\n        \"next\": \"/erp/v1/products/sync/4821/items?state=failed\"\n      }\n    }\n  }\n}"
             },
             {
               "name": "404 Upload not found",
@@ -1005,7 +1005,7 @@
                 }
               ]
             },
-            "description": "**What it does:** lists orders pharmacies placed with you, as a plain list in the layout Orgasoft asked for: `orderId`, `status`, `total`, the pharmacy's id, name, code, phone, city and address, and `items` with each item's `code`, `name`, `qty`, `price` (before discount) and `discount` (percent). Keep `state=new` to get only orders you have not imported yet; an order cancelled before you imported it is left out.\n\n**When:** every few minutes.\n\n**More than one page?** The reply header `X-Next-Cursor` holds the cursor for the next page; call again with `cursor=<that value>`. It is absent on the last page.\n\n**ماذا يفعل:** يعرض طلبات الصيدليات بالشكل الذي طلبته أوركاسوفت: رقم الطلب والحالة والإجمالي وبيانات الصيدلية والأصناف (الكود والاسم والكمية والسعر قبل الخصم ونسبة الخصم). اترك `state=new` لجلب الطلبات التي لم تستوردها بعد، والطلب الملغى قبل استيراده لا يظهر. استدعه كل بضع دقائق.\n\n**الصفحة التالية:** الترويسة `X-Next-Cursor` تحمل مؤشر الصفحة التالية، وتغيب في الصفحة الأخيرة."
+            "description": "**What it does:** lists orders pharmacies placed with you, as a plain list in the standard order layout: `orderId`, `status`, `total`, the pharmacy's id, name, code, phone, city and address, and `items` with each item's `code`, `name`, `qty`, `price` (before discount) and `discount` (percent). Keep `state=new` to get only orders you have not imported yet; an order cancelled before you imported it is left out.\n\n**When:** every few minutes.\n\n**More than one page?** The reply header `X-Next-Cursor` holds the cursor for the next page; call again with `cursor=<that value>`. It is absent on the last page.\n\n**ماذا يفعل:** يعرض طلبات الصيدليات بالشكل الذي طلبته أوركاسوفت: رقم الطلب والحالة والإجمالي وبيانات الصيدلية والأصناف (الكود والاسم والكمية والسعر قبل الخصم ونسبة الخصم). اترك `state=new` لجلب الطلبات التي لم تستوردها بعد، والطلب الملغى قبل استيراده لا يظهر. استدعه كل بضع دقائق.\n\n**الصفحة التالية:** الترويسة `X-Next-Cursor` تحمل مؤشر الصفحة التالية، وتغيب في الصفحة الأخيرة."
           },
           "response": [
             {
@@ -1361,7 +1361,7 @@
             "description": "**What it does:** tells Dawa24 you saved these orders in your system, with your own reference number. They will not come back in `state=new`. Send the `orderId` you read as `orderNumber` (or as `orderId`).\n\n**When:** right after you save the orders. Safe to repeat.\n\n**ماذا يفعل:** يخبر دواء24 أنك حفظت هذه الطلبات عندك مع رقمك المرجعي، فلا تظهر مرة أخرى في الطلبات الجديدة. تكراره آمن.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"orders\": [\n    {\n      \"orderNumber\": \"10542\",\n      \"erpReference\": \"ORGA-77123\"\n    },\n    {\n      \"orderNumber\": \"10543\",\n      \"erpReference\": \"ORGA-77124\"\n    }\n  ]\n}",
+              "raw": "{\n  \"orders\": [\n    {\n      \"orderNumber\": \"10542\",\n      \"erpReference\": \"ERP-77123\"\n    },\n    {\n      \"orderNumber\": \"10543\",\n      \"erpReference\": \"ERP-77124\"\n    }\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1399,7 +1399,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"orders\": [\n    {\n      \"orderNumber\": \"10542\",\n      \"erpReference\": \"ORGA-77123\"\n    },\n    {\n      \"orderNumber\": \"10543\",\n      \"erpReference\": \"ORGA-77124\"\n    }\n  ]\n}",
+                  "raw": "{\n  \"orders\": [\n    {\n      \"orderNumber\": \"10542\",\n      \"erpReference\": \"ERP-77123\"\n    },\n    {\n      \"orderNumber\": \"10543\",\n      \"erpReference\": \"ERP-77124\"\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -1447,7 +1447,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"orders\": [\n    {\n      \"orderNumber\": \"10542\",\n      \"erpReference\": \"ORGA-77123\"\n    },\n    {\n      \"orderNumber\": \"10543\",\n      \"erpReference\": \"ORGA-77124\"\n    }\n  ]\n}",
+                  "raw": "{\n  \"orders\": [\n    {\n      \"orderNumber\": \"10542\",\n      \"erpReference\": \"ERP-77123\"\n    },\n    {\n      \"orderNumber\": \"10543\",\n      \"erpReference\": \"ERP-77124\"\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2169,7 +2169,7 @@
             "description": "**What it does:** same as for sales orders: tells Dawa24 you saved these purchase orders.\n\n**ماذا يفعل:** مثل طلبات البيع: يخبر دواء24 أنك حفظت طلبات الشراء عندك.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"orders\": [\n    {\n      \"orderNumber\": \"20871\",\n      \"erpReference\": \"ORGA-PO-2026-000451\"\n    }\n  ]\n}",
+              "raw": "{\n  \"orders\": [\n    {\n      \"orderNumber\": \"20871\",\n      \"erpReference\": \"ERP-PO-2026-000451\"\n    }\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2207,7 +2207,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"orders\": [\n    {\n      \"orderNumber\": \"20871\",\n      \"erpReference\": \"ORGA-PO-2026-000451\"\n    }\n  ]\n}",
+                  "raw": "{\n  \"orders\": [\n    {\n      \"orderNumber\": \"20871\",\n      \"erpReference\": \"ERP-PO-2026-000451\"\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2255,7 +2255,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"orders\": [\n    {\n      \"orderNumber\": \"20871\",\n      \"erpReference\": \"ORGA-PO-2026-000451\"\n    }\n  ]\n}",
+                  "raw": "{\n  \"orders\": [\n    {\n      \"orderNumber\": \"20871\",\n      \"erpReference\": \"ERP-PO-2026-000451\"\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2480,7 +2480,7 @@
             "description": "**What it does:** places a purchase order on Dawa24 from your system. Send your own item code in each line's `code`; it is saved and returned as the item `code` whenever you read the order. The reply is the order, in the same layout as the list.\n\n**ماذا يفعل:** ينشئ طلب شراء على دواء24 من نظامكم. أرسل كود الصنف عندكم في `code` لكل سطر، فيُحفظ ويظهر كـ `code` كلما قرأت الطلب.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"externalReference\": \"ORGA-PO-2026-000451\",\n  \"notes\": \"توريد الأسبوع\",\n  \"items\": [\n    {\n      \"variantId\": \"91530\",\n      \"qty\": 12,\n      \"unitPrice\": \"48.00\",\n      \"code\": 100001\n    }\n  ]\n}",
+              "raw": "{\n  \"externalReference\": \"ERP-PO-2026-000451\",\n  \"notes\": \"توريد الأسبوع\",\n  \"items\": [\n    {\n      \"variantId\": \"91530\",\n      \"qty\": 12,\n      \"unitPrice\": \"48.00\",\n      \"code\": 100001\n    }\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2517,7 +2517,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"externalReference\": \"ORGA-PO-2026-000451\",\n  \"notes\": \"توريد الأسبوع\",\n  \"items\": [\n    {\n      \"variantId\": \"91530\",\n      \"qty\": 12,\n      \"unitPrice\": \"48.00\",\n      \"code\": 100001\n    }\n  ]\n}",
+                  "raw": "{\n  \"externalReference\": \"ERP-PO-2026-000451\",\n  \"notes\": \"توريد الأسبوع\",\n  \"items\": [\n    {\n      \"variantId\": \"91530\",\n      \"qty\": 12,\n      \"unitPrice\": \"48.00\",\n      \"code\": 100001\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2564,7 +2564,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"externalReference\": \"ORGA-PO-2026-000451\",\n  \"notes\": \"توريد الأسبوع\",\n  \"items\": [\n    {\n      \"variantId\": \"91530\",\n      \"qty\": 12,\n      \"unitPrice\": \"48.00\",\n      \"code\": 100001\n    }\n  ]\n}",
+                  "raw": "{\n  \"externalReference\": \"ERP-PO-2026-000451\",\n  \"notes\": \"توريد الأسبوع\",\n  \"items\": [\n    {\n      \"variantId\": \"91530\",\n      \"qty\": 12,\n      \"unitPrice\": \"48.00\",\n      \"code\": 100001\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2611,7 +2611,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"externalReference\": \"ORGA-PO-2026-000451\",\n  \"notes\": \"توريد الأسبوع\",\n  \"items\": [\n    {\n      \"variantId\": \"91530\",\n      \"qty\": 12,\n      \"unitPrice\": \"48.00\",\n      \"code\": 100001\n    }\n  ]\n}",
+                  "raw": "{\n  \"externalReference\": \"ERP-PO-2026-000451\",\n  \"notes\": \"توريد الأسبوع\",\n  \"items\": [\n    {\n      \"variantId\": \"91530\",\n      \"qty\": 12,\n      \"unitPrice\": \"48.00\",\n      \"code\": 100001\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2658,7 +2658,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"externalReference\": \"ORGA-PO-2026-000451\",\n  \"notes\": \"توريد الأسبوع\",\n  \"items\": [\n    {\n      \"variantId\": \"91530\",\n      \"qty\": 12,\n      \"unitPrice\": \"48.00\",\n      \"code\": 100001\n    }\n  ]\n}",
+                  "raw": "{\n  \"externalReference\": \"ERP-PO-2026-000451\",\n  \"notes\": \"توريد الأسبوع\",\n  \"items\": [\n    {\n      \"variantId\": \"91530\",\n      \"qty\": 12,\n      \"unitPrice\": \"48.00\",\n      \"code\": 100001\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2705,7 +2705,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"externalReference\": \"ORGA-PO-2026-000451\",\n  \"notes\": \"توريد الأسبوع\",\n  \"items\": [\n    {\n      \"variantId\": \"91530\",\n      \"qty\": 12,\n      \"unitPrice\": \"48.00\",\n      \"code\": 100001\n    }\n  ]\n}",
+                  "raw": "{\n  \"externalReference\": \"ERP-PO-2026-000451\",\n  \"notes\": \"توريد الأسبوع\",\n  \"items\": [\n    {\n      \"variantId\": \"91530\",\n      \"qty\": 12,\n      \"unitPrice\": \"48.00\",\n      \"code\": 100001\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2752,7 +2752,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"externalReference\": \"ORGA-PO-2026-000451\",\n  \"notes\": \"توريد الأسبوع\",\n  \"items\": [\n    {\n      \"variantId\": \"91530\",\n      \"qty\": 12,\n      \"unitPrice\": \"48.00\",\n      \"code\": 100001\n    }\n  ]\n}",
+                  "raw": "{\n  \"externalReference\": \"ERP-PO-2026-000451\",\n  \"notes\": \"توريد الأسبوع\",\n  \"items\": [\n    {\n      \"variantId\": \"91530\",\n      \"qty\": 12,\n      \"unitPrice\": \"48.00\",\n      \"code\": 100001\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2799,7 +2799,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"externalReference\": \"ORGA-PO-2026-000451\",\n  \"notes\": \"توريد الأسبوع\",\n  \"items\": [\n    {\n      \"variantId\": \"91530\",\n      \"qty\": 12,\n      \"unitPrice\": \"48.00\",\n      \"code\": 100001\n    }\n  ]\n}",
+                  "raw": "{\n  \"externalReference\": \"ERP-PO-2026-000451\",\n  \"notes\": \"توريد الأسبوع\",\n  \"items\": [\n    {\n      \"variantId\": \"91530\",\n      \"qty\": 12,\n      \"unitPrice\": \"48.00\",\n      \"code\": 100001\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2846,7 +2846,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"externalReference\": \"ORGA-PO-2026-000451\",\n  \"notes\": \"توريد الأسبوع\",\n  \"items\": [\n    {\n      \"variantId\": \"91530\",\n      \"qty\": 12,\n      \"unitPrice\": \"48.00\",\n      \"code\": 100001\n    }\n  ]\n}",
+                  "raw": "{\n  \"externalReference\": \"ERP-PO-2026-000451\",\n  \"notes\": \"توريد الأسبوع\",\n  \"items\": [\n    {\n      \"variantId\": \"91530\",\n      \"qty\": 12,\n      \"unitPrice\": \"48.00\",\n      \"code\": 100001\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2893,7 +2893,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"externalReference\": \"ORGA-PO-2026-000451\",\n  \"notes\": \"توريد الأسبوع\",\n  \"items\": [\n    {\n      \"variantId\": \"91530\",\n      \"qty\": 12,\n      \"unitPrice\": \"48.00\",\n      \"code\": 100001\n    }\n  ]\n}",
+                  "raw": "{\n  \"externalReference\": \"ERP-PO-2026-000451\",\n  \"notes\": \"توريد الأسبوع\",\n  \"items\": [\n    {\n      \"variantId\": \"91530\",\n      \"qty\": 12,\n      \"unitPrice\": \"48.00\",\n      \"code\": 100001\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2940,7 +2940,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"externalReference\": \"ORGA-PO-2026-000451\",\n  \"notes\": \"توريد الأسبوع\",\n  \"items\": [\n    {\n      \"variantId\": \"91530\",\n      \"qty\": 12,\n      \"unitPrice\": \"48.00\",\n      \"code\": 100001\n    }\n  ]\n}",
+                  "raw": "{\n  \"externalReference\": \"ERP-PO-2026-000451\",\n  \"notes\": \"توريد الأسبوع\",\n  \"items\": [\n    {\n      \"variantId\": \"91530\",\n      \"qty\": 12,\n      \"unitPrice\": \"48.00\",\n      \"code\": 100001\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
