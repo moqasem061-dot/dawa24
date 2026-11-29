@@ -57,6 +57,9 @@ func (h *UIHandler) TenantWalletPage(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/auth/login?redirect="+r.URL.RequestURI(), http.StatusSeeOther)
 		return
 	}
+	if h.supplierInvoices != nil && h.supplierInvoices.Numbers != nil {
+		ctx = pages.WithStryveNumberSettings(ctx)
+	}
 
 	lang, dir := h.localeAndDir(r)
 	isVendor := actor.IsVendor()

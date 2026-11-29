@@ -238,6 +238,9 @@ func adminCommercePerms() []Permission {
 		adminPage("billing.payment.view", g, "finance", "المدفوعات", "Payments"),
 		adminAct("billing.payment.update", g, "تعديل المدفوعات", "Edit payments", "billing.payment.view"),
 		adminAct("billing.payment.manage", g, "إدارة وسائل الدفع", "Manage payment methods", "billing.payment.view"),
+		// Switch, suspend and oversee supplier payments through Stryve. Held by
+		// super_admin (owner role) and the administrator role by subtraction.
+		adminPage("platform.payment.stryve.manage", g, "stryve_payments", "مدفوعات Stryve للموردين", "Supplier payments (Stryve)"),
 		adminPage("billing.wallet.read", g, "finance", "المحافظ والأرصدة", "Wallets"),
 		adminAct("billing.wallet.manage", g, "تسوية أرصدة المحافظ", "Adjust wallet balances", "billing.wallet.read"),
 

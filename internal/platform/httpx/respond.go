@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/moqasem061-dot/dawa24/internal/platform/logredact"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -66,7 +67,7 @@ func Error(w http.ResponseWriter, r *http.Request, log *slog.Logger, err error) 
 
 	// Client cancellations are normal HTTP lifecycle events; do not report to errtrack or log as error.
 	if errors.Is(err, context.Canceled) || (r != nil && errors.Is(r.Context().Err(), context.Canceled)) || (err != nil && strings.Contains(strings.ToLower(err.Error()), "context canceled")) {
-		log.DebugContext(r.Context(), "client canceled request", "path", r.URL.Path, "method", r.Method)
+		log.DebugContext(r.Context(), "client canceled request", "path", logredact.Path(r.URL.Path), "method", r.Method)
 		return
 	}
 
@@ -74,10 +75,10 @@ func Error(w http.ResponseWriter, r *http.Request, log *slog.Logger, err error) 
 
 	if status >= 500 {
 		log.ErrorContext(r.Context(), "request failed",
-			"error", err, "path", r.URL.Path, "method", r.Method)
+			"error", err, "path", logredact.Path(r.URL.Path), "method", r.Method)
 	} else {
 		log.WarnContext(r.Context(), "request rejected",
-			"error", err, "code", appError.Code, "path", r.URL.Path)
+			"error", err, "code", appError.Code, "path", logredact.Path(r.URL.Path))
 	}
 
 	// The admin error screen is meant to show what users actually hit, so this

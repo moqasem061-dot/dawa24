@@ -213,6 +213,15 @@ are listed by the owner queries (Q3 and Q4 in `reports/security-audit-2026-11-06
 - **REST API comments.** `ValidateAPIWalletOrder` refuses non-cancel status changes on wallet orders
   because the API cannot resolve the payer, not because confirmation debits were unreliable (C3).
 
+## Stryve acceptance hook (2026-11-29)
+
+The composition root registers the supplierpay acceptance hook on both the API
+and UI commerce repositories. A shipment confirmation and negotiation acceptance
+run it inside their own transaction. Invoice creation and its encrypted-token
+River job commit together with acceptance; Stryve is never called in that transaction.
+The deployment and runtime switches gate new invoices, and other payment methods
+keep their existing confirmation behavior.
+
 ## Order numbers from a sequence (ERP S7, migration 258)
 
 Order numbers come from `commerce.order_number_seq` when the repository implements
@@ -222,3 +231,9 @@ at the largest existing numeric order number plus 1000. Repositories without the
 allocator keep the in-process counter. Numbers of 9 or more digits (the date format)
 never collide with the sequence. Rolling back to the old image is safe: the old code
 ignores the sequence and keeps numbering with its counter.
+
+## Per-shipment alternatives for disconnected Stryve payments (2026-11-29)
+
+Migration 269 adds `payment_method_override` and `manual_paid_at`. A buyer with order-create permission may replace only an owned, branch-accessible, confirmed shipment's uncreated `needs_connection` invoice. The parent retains `payment_method=stryve`; all other shipments retain their choices. The current method configuration is locked and must be active, checkout-enabled and unarchived. The local invoice cancellation, override, wallet debit (if any), audit and order payment aggregate commit together.
+
+Wallet alternatives use the existing exact shipment debit/refund ledger. Courier reads and collection use the effective shipment method. Cash alternatives settle from recorded delivery collection. Manual alternatives settle only when an issuer's invoice has the same total as that supplier's live manual replacement shipments and its own receipts cover that total; another supplier's or whole-order receipts cannot mark them paid. Billing and commerce expose transaction ports; composition wires the aggregate without module imports. All mutating settlement paths take the parent order lock before invoice/shipment locks.

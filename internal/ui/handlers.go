@@ -23,6 +23,7 @@ import (
 	platformadmin "github.com/moqasem061-dot/dawa24/internal/modules/platform_admin"
 	"github.com/moqasem061-dot/dawa24/internal/modules/promo"
 	"github.com/moqasem061-dot/dawa24/internal/modules/smartorder"
+	"github.com/moqasem061-dot/dawa24/internal/modules/supplierpay"
 	"github.com/moqasem061-dot/dawa24/internal/modules/telegram"
 	"github.com/moqasem061-dot/dawa24/internal/modules/whatsapp"
 	"github.com/moqasem061-dot/dawa24/internal/modules/workflow"
@@ -46,6 +47,9 @@ import (
 // UIHandler serves server-rendered HTML pages via Templ.
 type UIHandler struct {
 	erpSvc            *erp.Service
+	supplierPay       supplierPayService
+	supplierInvoices  *supplierpay.InvoiceService
+	supplierAdmin     *supplierpay.AdminService
 	catSvc            *catalog.Service
 	orgSvc            *org.Service
 	ingSvc            *ingest.Service
@@ -124,7 +128,8 @@ type UIHandler struct {
 	smartOrderStale     *smartOrderStaleStore
 
 	// limiter provides IP rate limiting on sensitive public endpoints (e.g. login/register).
-	limiter *httpx.Limiter
+	limiter               *httpx.Limiter
+	supplierCallbackFlash *callbackFlashStore
 
 	// matchEnhancer is the AI matching stage the saving-list import runs.
 	//
@@ -248,12 +253,16 @@ func (h *UIHandler) RegisterAdminRoutes(r chi.Router) {
 	h.registerAdminCommerceRoutes(r)
 	h.registerAdminPlatformRoutes(r)
 	h.registerAdminPageControlRoutes(r)
+	h.registerAdminStryveRoutes(r)
 }
 
 // RegisterPreApprovalRoutes mounts Tier A shared routes accessible by authenticated
 // callers prior to organization approval: onboarding status, document submission,
 // basic profile/password security, issue reporting, and logout.
 func (h *UIHandler) RegisterPreApprovalRoutes(r chi.Router) {
+	if h.supplierInvoices != nil {
+		r.Get("/payments/stryve/return/{token}", h.CustomerStryveReturn)
+	}
 	r.Get("/onboarding/pending", h.OnboardingPendingPage)
 
 	// The password form for a member who must change an administrator-set

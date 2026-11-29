@@ -55,6 +55,8 @@ type Config struct {
 	Auth      Auth
 	Clarity   Clarity
 	ERP       ERP
+	Stryve    Stryve
+	Secrets   Secrets
 }
 
 // AntiScrape governs the guard on the signed-out pages that publish
@@ -267,6 +269,8 @@ func load(cliOnly bool) (*Config, error) {
 	cfg.Auth = loadAuth()
 	cfg.Clarity = loadClarity(fail)
 	cfg.ERP = loadERP(env, fail)
+	cfg.Stryve = loadStryve(env, fail)
+	cfg.Secrets = loadSecrets(cfg.Stryve.Enabled, fail)
 
 	// --- Required everywhere ---
 	if cfg.Database.URL == "" {

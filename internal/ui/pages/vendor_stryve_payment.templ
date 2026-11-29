@@ -1,0 +1,68 @@
+package pages
+
+import (
+	"context"
+	"fmt"
+	"github.com/moqasem061-dot/dawa24/internal/modules/supplierpay"
+	"github.com/moqasem061-dot/dawa24/internal/platform/authctx"
+	"github.com/moqasem061-dot/dawa24/internal/shared/format"
+	"github.com/moqasem061-dot/dawa24/internal/shared/i18n"
+)
+
+type vendorStryveInvoicesKey struct{}
+
+func WithVendorStryveInvoices(ctx context.Context, invoices []supplierpay.Invoice) context.Context {
+	byShipment := make(map[int64]supplierpay.Invoice, len(invoices))
+	for _, invoice := range invoices {
+		byShipment[invoice.ShipmentID] = invoice
+	}
+	return context.WithValue(ctx, vendorStryveInvoicesKey{}, byShipment)
+}
+func vendorStryveInvoice(ctx context.Context, shipmentID int64) (supplierpay.Invoice, bool) {
+	invoices, _ := ctx.Value(vendorStryveInvoicesKey{}).(map[int64]supplierpay.Invoice)
+	invoice, ok := invoices[shipmentID]
+	return invoice, ok
+}
+
+templ VendorStryvePayment(shipmentID int64, lang string) {
+	{{ invoice, exists := vendorStryveInvoice(ctx, shipmentID)
+tr := i18n.T }}
+	if exists {
+		<div class="glass-panel p-4 stack-xs mb-4">
+			<strong>{ i18n.T(lang,"supplierpay.checkout.title") }</strong>
+			<span class="badge badge-secondary">{ tr(lang,"supplierpay.status."+string(invoice.Status)) }</span>
+			<span class="text-sm tabular-nums">{ format.Money(invoice.Amount,lang) }</span>
+			<span class="text-sm" dir="ltr">{ invoice.SupplierReference }</span>
+			if invoice.PaidAt!=nil {
+				<time class="text-sm" datetime={ invoice.PaidAt.Format("2006-01-02T15:04:05Z07:00") }>{ invoice.PaidAt.Format("2006-01-02 15:04") }</time>
+			}
+			if invoice.RefundAmount!=nil {
+				<span class="text-sm">{ tr(lang,"supplierpay.refund.amount",format.Money(*invoice.RefundAmount,lang)) }</span>
+				<span class="text-sm">{ tr(lang,"supplierpay.refund."+invoice.RefundStatus) }</span>
+			}
+			if invoice.CancelRequestedAt!=nil&&invoice.Status==supplierpay.StatusAwaitingPayment {
+				<span class="text-sm">{ i18n.T(lang,"supplierpay.cancel.pending") }</span>
+			}
+			if invoice.Status==supplierpay.StatusRefundDue&&authctx.FromContext(ctx).Can("vendor.order.update") {
+				<form method="POST" action={ templ.SafeURL(fmt.Sprintf("/vendor/orders/%d/stryve/refunded",shipmentID)) } class="stack-xs">
+					<label for="stryve-refund-reference">{ i18n.T(lang,"supplierpay.refund.reference") }</label>
+					<input id="stryve-refund-reference" name="reference" type="text" maxlength="100" class="form-input"/>
+					<button type="submit" class="btn btn-secondary btn-sm">{ i18n.T(lang,"supplierpay.refund.mark") }</button>
+				</form>
+			}
+			if invoice.Status==supplierpay.StatusAwaitingPayment&&invoice.CancelRequestedAt==nil {
+				<form method="POST" action={ templ.SafeURL(fmt.Sprintf("/vendor/orders/%d/stryve/check", shipmentID)) }>
+					<button type="submit" class="btn btn-secondary btn-sm">{ i18n.T(lang,"supplierpay.buyer.check") }</button>
+				</form>
+			}
+		</div>
+	}
+}
+
+templ VendorStryveBadge(shipmentID int64, lang string) {
+	{{ invoice, exists := vendorStryveInvoice(ctx, shipmentID)
+tr := i18n.T }}
+	if exists {
+		<span class="badge badge-secondary">{ tr(lang,"supplierpay.status."+string(invoice.Status)) }</span>
+	}
+}

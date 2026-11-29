@@ -104,7 +104,7 @@ func (h *UIHandler) CustomerCheckoutPage(w http.ResponseWriter, r *http.Request)
 			h.logLoadErr(ctx, "billSvc.ListPlatformPaymentMethods", err)
 		} else {
 			for _, pm := range pms {
-				if pm != nil && pm.IsActive && pm.IsCheckoutEnabled {
+				if pm.AvailableForCheckout() {
 					checkoutMethods = append(checkoutMethods, pm)
 					if pm.ID == "wallet" {
 						walletCheckoutAllowed = true
@@ -142,7 +142,9 @@ func (h *UIHandler) CustomerCheckoutPage(w http.ResponseWriter, r *http.Request)
 	if err != nil {
 		h.logLoadErr(ctx, "erp.MissingCodes", err)
 	}
-	h.renderPage(ctx, w, "render checkout page", pages.CustomerCheckoutWithExtras(cart, branches, wallet, checkoutMethods, userPaymentMethods, lang, dir, pages.CheckoutExtras{MissingERPCodes: erpNeeds}))
+	checkoutMethods, extras := h.stryveCheckoutMethods(ctx, cart, checkoutMethods, lang)
+	extras.MissingERPCodes = erpNeeds
+	h.renderPage(ctx, w, "render checkout page", pages.CustomerCheckoutWithExtras(cart, branches, wallet, checkoutMethods, userPaymentMethods, lang, dir, extras))
 }
 
 func (h *UIHandler) CheckoutSubmit(w http.ResponseWriter, r *http.Request) {

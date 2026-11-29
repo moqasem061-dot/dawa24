@@ -14,6 +14,7 @@ import (
 
 	"github.com/moqasem061-dot/dawa24/internal/modules/erp"
 	"github.com/moqasem061-dot/dawa24/internal/modules/erp/provider"
+	"github.com/moqasem061-dot/dawa24/internal/modules/supplierpay"
 	"github.com/moqasem061-dot/dawa24/internal/platform/authctx"
 	"github.com/moqasem061-dot/dawa24/internal/platform/mailer"
 	"github.com/moqasem061-dot/dawa24/internal/ui"
@@ -50,6 +51,9 @@ func newTestRouter(actor *authctx.Actor) http.Handler {
 		MaxBatchItems: 50000,
 		Provider:      provider.DefaultProvider,
 	}, logger))
+	// The Stryve settings routes exist only with a service, like the ERP ones.
+	// No call ever reaches it: the gate decides before any handler runs.
+	handler.SetSupplierPay(supplierpay.NewConnectionService(supplierpay.ConnectionDeps{}))
 
 	// Mirrors cmd/server/routes.go, except session-based RequireAuth is
 	// replaced by a stub that carries an optional test actor.

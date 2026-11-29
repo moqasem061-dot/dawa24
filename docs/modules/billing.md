@@ -116,3 +116,9 @@ its handler, the wallet debit (`DebitSessionPlanInTx`) and the purchase service 
 - **Invoice payments (A6).** Recording an invoice payment no longer rewrites the status of a wallet
   order, whose status comes from its shipments.
 - **Wallet helper.** `latestBalance` no longer takes a `forUpdate` argument (it was always false).
+
+## Shipment payment alternatives (2026-11-29)
+
+An enabled alternative for an uncreated Stryve shipment is revalidated inside the changing transaction. Archived or disabled methods cannot be selected. Recording a manual receipt no longer overwrites a Stryve order's whole payment status. A composition callback proves the invoice issuer, buyer, exact replacement-shipment total and invoice-specific paid amount, records the shipment settlement and recomputes the combined order status. Partial receipts keep the shipment unpaid. Wallet alternatives retain the existing shipment debit/refund idempotency keys.
+
+Platform payment methods distinguish manual/integrated rows. Server validation allowlists provider types and strips account fields from integrated rows; integrated methods cannot be deleted. Removing a used manual method archives and disables it, retaining historic references. Create/edit/switch/archive/delete audit before/after in the same transaction. Archived rows cannot be edited or re-enabled. Checkout availability requires active, checkout-enabled and unarchived, including wallet.

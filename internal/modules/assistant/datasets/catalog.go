@@ -114,8 +114,8 @@ func key(sql string, kind handles.Kind, entity, label string) *Key {
 var (
 	orderStatuses    = []string{"pending", "processing", "confirmed", "on_hold", "shipped", "in_transit", "out_for_delivery", "delivered", "completed", "cancelled", "failed", "returned", "refunded"}
 	shipmentStatuses = []string{"pending", "confirmed", "out_for_delivery", "delivered", "failed", "cancelled"}
-	paymentStatuses  = []string{"unpaid", "paid"}
-	paymentMethods   = []string{"cash", "cod", "wallet"}
+	paymentStatuses  = []string{"unpaid", "authorized", "paid", "partially_paid", "partially_refunded", "refunded", "failed"}
+	paymentMethods   = []string{"cash", "cod", "wallet", "stryve", "instapay", "bank_transfer", "card", "vodafone_cash"}
 	invoiceStatuses  = []string{"issued", "partially_paid", "paid"}
 	walletTxTypes    = []string{"deposit", "purchase", "refund", "withdrawal"}
 	requestStatuses  = []string{"pending", "approved", "processing", "completed", "cancelled"}

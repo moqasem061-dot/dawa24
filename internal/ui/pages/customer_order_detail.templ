@@ -120,6 +120,7 @@ templ CustomerOrderDetail(order *commerce.Order, history []*commerce.OrderStatus
 			</div>
 
 			<!-- Main 2-Column Responsive Grid -->
+			@CustomerStryvePayments(order,lang)
 			<div class="order-detail-layout mb-6">
 				<!-- Right Column: Primary Details & Line Items -->
 				<div class="d-flex flex-col gap-6">
@@ -243,7 +244,7 @@ templ CustomerOrderDetail(order *commerce.Order, history []*commerce.OrderStatus
 												}
 											</div>
 											<p class="text-xs text-emerald-800 m-0 mt-1 font-medium max-w-md leading-relaxed">
-												{ FormatParcelPINInstruction(sh.VendorName.Get(i18n.ParseLang(lang)), order.PaymentMethod, sh.CourierCollection().Kind, lang) }
+												{ FormatParcelPINInstruction(sh.VendorName.Get(i18n.ParseLang(lang)), sh.PaymentStatus, sh.CourierCollection().Kind, lang) }
 											</p>
 										</div>
 									</div>

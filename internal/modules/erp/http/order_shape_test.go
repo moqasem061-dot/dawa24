@@ -36,7 +36,7 @@ const orgasoftSampleBody = `[{"orderId":21845,"status":"PENDING","total":1264.25
 	`"pharmacyCode":263,"pharmacyNumber":"01008042755","pharmacyCity":"Fayoum","pharmacyAddress":"الفيوم",` +
 	`"items":[{"code":100001,"name":"سبيركودا 20 قرص","qty":1,"price":265.00,"discount":21.00},` +
 	`{"code":100002,"name":"فيتامين د 1000 وحدة","qty":3,"price":385.00,"discount":22.00},` +
-	`{"code":100003,"name":"شراب الكحة","qty":1,"price":220.00,"discount":30.00}]}]`
+	`{"code":100003,"name":"شراب الكحة","qty":1,"price":220.00,"discount":30.00}],"payment":null}]`
 
 func TestOrgasoftSalesFeedMatchesSampleExactly(t *testing.T) {
 	f := newOrderFixture(t)

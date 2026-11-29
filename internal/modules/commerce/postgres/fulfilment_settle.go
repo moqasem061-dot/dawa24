@@ -79,7 +79,7 @@ func (r *Repository) settleShipmentWallet(
 	actor int64,
 	history commerce.OrderStatusHistory,
 ) error {
-	if !commerce.IsWalletPayment(order.PaymentMethod) {
+	if !commerce.IsWalletPayment(order.PaymentMethod) && !hasShipmentCharges(order) {
 		return nil
 	}
 	switch {

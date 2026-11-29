@@ -29,6 +29,7 @@ func (h *UIHandler) registerVendorRoutes(r chi.Router) {
 	h.registerVendorDeliveryRoutes(r)
 	h.registerVendorContentRoutes(r)
 	h.registerVendorERPRoutes(r)
+	h.registerVendorStryveRoutes(r)
 }
 
 // إدارة الشحنات: the delivery representative's portal and the dispatcher's

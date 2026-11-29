@@ -149,3 +149,57 @@ func (s *Service) resetPassword(ctx context.Context, email, newPassword string, 
 	s.log.InfoContext(ctx, "user password reset successfully", "user_id", user.ID)
 	return nil
 }
+
+// VerifyPassword checks a signed-in user's current password without signing
+// them in, for step-up confirmation of a sensitive change (the supplier
+// payment account, specs/003 research R16).
+//
+// It uses the same bcrypt hash and the same account lockout as Login: a wrong
+// password counts toward the five-failure lockout, and while the account is
+// locked even the right password is refused. A success clears earlier failures
+// but records no login (no last-login time, address or device). An unknown user
+// costs the same time as a wrong password and gives the same answer.
+func (s *Service) VerifyPassword(ctx context.Context, userID int64, password string) error {
+	if userID <= 0 {
+		return apperr.Validation("user_id.invalid", "Valid user ID is required.", nil)
+	}
+	now := time.Now().UTC()
+	user, err := s.repo.GetUserByID(ctx, userID)
+	if err != nil {
+		if apperr.KindOf(err) == apperr.KindNotFound {
+			CheckPassword(unknownUserHash(), password)
+			return ErrInvalidCredentials
+		}
+		return err
+	}
+	sec, err := s.repo.GetSecurity(ctx, userID)
+	if err != nil {
+		return err
+	}
+	// bcrypt always runs, so the time taken does not depend on the lock or on
+	// whether the account has a password.
+	hash := user.PasswordHash
+	if hash == "" {
+		hash = unknownUserHash()
+	}
+	ok := CheckPassword(hash, password) && user.PasswordHash != ""
+
+	if sec.IsLocked(now) {
+		s.log.WarnContext(ctx, "password check on locked account", "user_id", userID)
+		return apperr.Forbidden("auth.locked", "Account is temporarily locked due to multiple failed attempts. Please try again later.")
+	}
+	if !ok {
+		sec.RecordFailedAttempt(now)
+		if err := s.repo.UpsertSecurity(ctx, sec); err != nil {
+			s.log.WarnContext(ctx, "record failed password check", "user_id", userID, "error", err)
+		}
+		return ErrInvalidCredentials
+	}
+	if sec.LoginAttempts != 0 || sec.LockedUntil != nil {
+		sec.LoginAttempts, sec.LockedUntil = 0, nil
+		if err := s.repo.UpsertSecurity(ctx, sec); err != nil {
+			s.log.WarnContext(ctx, "clear failed password checks", "user_id", userID, "error", err)
+		}
+	}
+	return nil
+}

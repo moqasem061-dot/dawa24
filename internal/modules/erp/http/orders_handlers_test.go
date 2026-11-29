@@ -182,8 +182,8 @@ func TestOrdersSalesListShape(t *testing.T) {
 		t.Fatalf("data = %d rows, want 1", len(data))
 	}
 	order := data[0]
-	if len(order) != 10 {
-		t.Fatalf("order has %d fields, want exactly 10: %+v", len(order), order)
+	if len(order) != 11 {
+		t.Fatalf("order has %d fields, want exactly 11: %+v", len(order), order)
 	}
 	if order["orderId"] != json.Number("10542") || order["pharmacyCode"] != "C-00871" || order["status"] != "PENDING" || order["total"] != json.Number("1093.80") {
 		t.Fatalf("order = %+v, want order 10542, code C-00871, PENDING, total 1093.80", order)
@@ -249,7 +249,7 @@ func TestOrdersPurchaseListAndGet(t *testing.T) {
 	}
 	w = f.do("GET", "/orders/purchase/PO-1", "")
 	var one map[string]any
-	if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &one) != nil || one["orderId"] != "PO-1" || len(one) != 10 {
+	if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &one) != nil || one["orderId"] != "PO-1" || len(one) != 11 {
 		t.Fatalf("purchase get = %d %s, want one bare order", w.Code, w.Body.String())
 	}
 	w = f.do("GET", "/orders/purchase/NOPE", "")

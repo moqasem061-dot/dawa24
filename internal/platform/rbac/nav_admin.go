@@ -166,6 +166,7 @@ func adminNav() []NavSection {
 					Href: "/admin/finance/payments", Icon: "wallet",
 					NameAr: "سجل المدفوعات والتحصيلات", NameEn: "Payments log",
 					Perm: "billing.payment.view", Also: []string{"billing.finance.view"}},
+				{Key: "stryve_payments", Href: "/admin/payments/stryve", Icon: "credit-card", NameAr: "مدفوعات الموردين عبر Stryve", NameEn: "Stryve supplier payments", Perm: "platform.payment.stryve.manage"},
 			},
 		},
 		{

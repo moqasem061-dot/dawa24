@@ -1,0 +1,86 @@
+package pages
+
+import (
+	"github.com/moqasem061-dot/dawa24/internal/modules/commerce"
+	"github.com/moqasem061-dot/dawa24/internal/platform/authctx"
+	"github.com/moqasem061-dot/dawa24/internal/platform/rbac"
+	"github.com/moqasem061-dot/dawa24/internal/shared/format"
+	"github.com/moqasem061-dot/dawa24/internal/shared/i18n"
+)
+
+templ CustomerStryvePayments(order *commerce.Order, lang string) {
+	if order.PaymentMethod=="stryve" {
+		{{ invoices := stryveInvoiceMap(ctx)
+actor := authctx.FromContext(ctx)
+canPay := actor.Can(rbac.BuyOrderCreate.KeyFor(actor.DashboardScope()))
+tr := i18n.T }}
+		<section class="glass-panel p-5 mb-6 stack-md" aria-labelledby="stryve-payments-title">
+			<h2 id="stryve-payments-title" class="text-lg font-bold m-0">{ i18n.T(lang,"supplierpay.buyer.payments") }</h2>
+			for _,shipment:=range order.Shipments {
+				if shipment!=nil {
+					{{ invoice, exists := invoices[shipment.ID]
+status := string(invoice.Status)
+if !exists {
+	status = "not_open"
+}
+if shipment.Status == commerce.StatusCancelled && !exists {
+	status = "cancelled"
+} }}
+					<div class="d-flex flex-wrap items-center justify-between gap-3">
+						<div class="stack-2xs">
+							<strong class="text-sm tabular-nums">{ shipment.ShipmentNumber }</strong>
+							if shipment.PaymentMethodOverride!=nil {
+								<span class="text-sm text-secondary">{ tr(lang,"supplierpay.buyer.alternative_chosen",stryveAlternativeName(ctx,*shipment.PaymentMethodOverride,lang)) }</span>
+							} else {
+								<span class="text-sm text-secondary">{ tr(lang,"supplierpay.status."+status) }</span>
+								if invoice.CancelRequestedAt!=nil&&status!="cancelled"&&status!="refund_due"&&status!="refunded" {
+									<span class="text-sm">{ i18n.T(lang,"supplierpay.cancel.pending") }</span>
+								}
+							}
+							if exists {
+								<span class="text-sm tabular-nums">{ format.Money(invoice.Amount,lang) }</span>
+							}
+							if invoice.RefundAmount!=nil {
+								<span class="text-sm">{ tr(lang,"supplierpay.refund.amount",format.Money(*invoice.RefundAmount,lang)) }</span>
+								<span class="text-sm">{ tr(lang,"supplierpay.refund."+invoice.RefundStatus) }</span>
+								if invoice.RefundReference!="" {
+									<span class="text-sm" dir="ltr">{ invoice.RefundReference }</span>
+								}
+							}
+						</div>
+						if status=="needs_connection"&&canPay&&len(stryveAlternatives(ctx))>0 {
+							<form method="POST" action={ templ.SafeURL("/customer/orders/" + invoice.PublicID + "/stryve/method") } class="d-flex flex-wrap items-center gap-2">
+								<label class="text-sm" for={ "stryve-method-" + invoice.PublicID }>{ i18n.T(lang,"supplierpay.buyer.alternative") }</label>
+								<select name="payment_method" id={ "stryve-method-" + invoice.PublicID } required>
+									for _,method:=range stryveAlternatives(ctx) {
+										if method!=nil&&method.ID!="stryve"&&method.IsActive&&method.IsCheckoutEnabled {
+											<option value={ method.ID }>{ method.Name.Get(i18n.Lang(lang)) }</option>
+										}
+									}
+								</select>
+								<button class="btn btn-secondary btn-sm" type="submit">{ i18n.T(lang,"supplierpay.buyer.change_method") }</button>
+							</form>
+						}
+						if status=="awaiting_payment"&&invoice.CancelRequestedAt==nil {
+							<div class="d-flex flex-wrap gap-2">
+								if canPay {
+									<form method="POST" action={ templ.SafeURL("/customer/orders/" + invoice.PublicID + "/stryve/pay") }>
+										<button class="btn btn-primary btn-sm" type="submit">{ i18n.T(lang,"supplierpay.checkout.title") }</button>
+									</form>
+								}
+								<form method="POST" action={ templ.SafeURL("/customer/orders/" + invoice.PublicID + "/stryve/check") }>
+									<button class="btn btn-secondary btn-sm" type="submit">{ i18n.T(lang,"supplierpay.buyer.check") }</button>
+								</form>
+							</div>
+						}
+						if invoice.RefundStatus=="refunded" {
+							<form method="POST" action={ templ.SafeURL("/customer/orders/"+invoice.PublicID+"/stryve/refund-not-received") }>
+								<button type="submit" class="btn btn-secondary btn-sm">{ i18n.T(lang,"supplierpay.refund.not_received") }</button>
+							</form>
+						}
+					</div>
+				}
+			}
+		</section>
+	}
+}

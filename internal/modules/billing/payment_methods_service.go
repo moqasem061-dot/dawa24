@@ -63,8 +63,8 @@ func (s *Service) GetPlatformPaymentMethod(ctx context.Context, id string) (*Pla
 
 // SavePlatformPaymentMethod adds or updates a platform payment channel configuration.
 func (s *Service) SavePlatformPaymentMethod(ctx context.Context, pm *PlatformPaymentMethod) error {
-	if pm.ID == "" || pm.Name.IsEmpty() {
-		return apperr.Validation("payment_method.invalid", "ID and Name are required for platform payment method.", nil)
+	if err := pm.Normalize(); err != nil {
+		return err
 	}
 	return s.repo.SavePlatformPaymentMethod(ctx, pm)
 }

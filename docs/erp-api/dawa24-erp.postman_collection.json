@@ -1067,7 +1067,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "[\n  {\n    \"orderId\": 21845,\n    \"status\": \"PENDING\",\n    \"total\": 1264.25,\n    \"pharmacyId\": 1,\n    \"pharmacyName\": \"Direct\",\n    \"pharmacyCode\": 263,\n    \"pharmacyNumber\": \"01008042755\",\n    \"pharmacyCity\": \"Fayoum\",\n    \"pharmacyAddress\": \"الفيوم\",\n    \"items\": [\n      {\n        \"code\": 100001,\n        \"name\": \"سبيركودا 20 قرص\",\n        \"qty\": 1,\n        \"price\": 265.0,\n        \"discount\": 21.0\n      },\n      {\n        \"code\": 100005,\n        \"name\": \"بروفن اى كونتور 30 مل\",\n        \"qty\": 3,\n        \"price\": 385.0,\n        \"discount\": 22.0\n      },\n      {\n        \"code\": 27220,\n        \"name\": \"تشيكس جروي شراب للاطفال\",\n        \"qty\": 1,\n        \"price\": 220.0,\n        \"discount\": 30.0\n      }\n    ]\n  }\n]"
+              "body": "[\n  {\n    \"orderId\": 21845,\n    \"status\": \"PENDING\",\n    \"total\": 1264.25,\n    \"pharmacyId\": 1,\n    \"pharmacyName\": \"Direct\",\n    \"pharmacyCode\": 263,\n    \"pharmacyNumber\": \"01008042755\",\n    \"pharmacyCity\": \"Fayoum\",\n    \"pharmacyAddress\": \"الفيوم\",\n    \"items\": [\n      {\n        \"code\": 100001,\n        \"name\": \"سبيركودا 20 قرص\",\n        \"qty\": 1,\n        \"price\": 265.0,\n        \"discount\": 21.0\n      },\n      {\n        \"code\": 100005,\n        \"name\": \"بروفن اى كونتور 30 مل\",\n        \"qty\": 3,\n        \"price\": 385.0,\n        \"discount\": 22.0\n      },\n      {\n        \"code\": 27220,\n        \"name\": \"تشيكس جروي شراب للاطفال\",\n        \"qty\": 1,\n        \"price\": 220.0,\n        \"discount\": 30.0\n      }\n    ],\n    \"payment\": null\n  }\n]"
             },
             {
               "name": "400 Bad page cursor",
@@ -1275,7 +1275,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"orderId\": 21845,\n  \"status\": \"PENDING\",\n  \"total\": 1264.25,\n  \"pharmacyId\": 1,\n  \"pharmacyName\": \"Direct\",\n  \"pharmacyCode\": 263,\n  \"pharmacyNumber\": \"01008042755\",\n  \"pharmacyCity\": \"Fayoum\",\n  \"pharmacyAddress\": \"الفيوم\",\n  \"items\": [\n    {\n      \"code\": 100001,\n      \"name\": \"سبيركودا 20 قرص\",\n      \"qty\": 1,\n      \"price\": 265.0,\n      \"discount\": 21.0\n    },\n    {\n      \"code\": 100005,\n      \"name\": \"بروفن اى كونتور 30 مل\",\n      \"qty\": 3,\n      \"price\": 385.0,\n      \"discount\": 22.0\n    },\n    {\n      \"code\": 27220,\n      \"name\": \"تشيكس جروي شراب للاطفال\",\n      \"qty\": 1,\n      \"price\": 220.0,\n      \"discount\": 30.0\n    }\n  ]\n}"
+              "body": "{\n  \"orderId\": 21845,\n  \"status\": \"PENDING\",\n  \"total\": 1264.25,\n  \"pharmacyId\": 1,\n  \"pharmacyName\": \"Direct\",\n  \"pharmacyCode\": 263,\n  \"pharmacyNumber\": \"01008042755\",\n  \"pharmacyCity\": \"Fayoum\",\n  \"pharmacyAddress\": \"الفيوم\",\n  \"items\": [\n    {\n      \"code\": 100001,\n      \"name\": \"سبيركودا 20 قرص\",\n      \"qty\": 1,\n      \"price\": 265.0,\n      \"discount\": 21.0\n    },\n    {\n      \"code\": 100005,\n      \"name\": \"بروفن اى كونتور 30 مل\",\n      \"qty\": 3,\n      \"price\": 385.0,\n      \"discount\": 22.0\n    },\n    {\n      \"code\": 27220,\n      \"name\": \"تشيكس جروي شراب للاطفال\",\n      \"qty\": 1,\n      \"price\": 220.0,\n      \"discount\": 30.0\n    }\n  ],\n  \"payment\": null\n}"
             },
             {
               "name": "404 Order not found",
@@ -1875,7 +1875,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "[\n  {\n    \"orderId\": 21846,\n    \"status\": \"CONFIRMED\",\n    \"total\": 209.35,\n    \"pharmacyId\": 7,\n    \"pharmacyName\": \"صيدلية الشفاء\",\n    \"pharmacyCode\": null,\n    \"pharmacyNumber\": \"01008042755\",\n    \"pharmacyCity\": \"Fayoum\",\n    \"pharmacyAddress\": \"الفيوم\",\n    \"items\": [\n      {\n        \"code\": 100001,\n        \"name\": \"سبيركودا 20 قرص\",\n        \"qty\": 1,\n        \"price\": 265.0,\n        \"discount\": 21.0\n      }\n    ]\n  }\n]"
+              "body": "[\n  {\n    \"orderId\": 21846,\n    \"status\": \"CONFIRMED\",\n    \"total\": 209.35,\n    \"pharmacyId\": 7,\n    \"pharmacyName\": \"صيدلية الشفاء\",\n    \"pharmacyCode\": null,\n    \"pharmacyNumber\": \"01008042755\",\n    \"pharmacyCity\": \"Fayoum\",\n    \"pharmacyAddress\": \"الفيوم\",\n    \"items\": [\n      {\n        \"code\": 100001,\n        \"name\": \"سبيركودا 20 قرص\",\n        \"qty\": 1,\n        \"price\": 265.0,\n        \"discount\": 21.0\n      }\n    ],\n    \"payment\": null\n  }\n]"
             },
             {
               "name": "400 Bad page cursor",
@@ -2083,7 +2083,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"orderId\": 21846,\n  \"status\": \"CONFIRMED\",\n  \"total\": 209.35,\n  \"pharmacyId\": 7,\n  \"pharmacyName\": \"صيدلية الشفاء\",\n  \"pharmacyCode\": null,\n  \"pharmacyNumber\": \"01008042755\",\n  \"pharmacyCity\": \"Fayoum\",\n  \"pharmacyAddress\": \"الفيوم\",\n  \"items\": [\n    {\n      \"code\": 100001,\n      \"name\": \"سبيركودا 20 قرص\",\n      \"qty\": 1,\n      \"price\": 265.0,\n      \"discount\": 21.0\n    }\n  ]\n}"
+              "body": "{\n  \"orderId\": 21846,\n  \"status\": \"CONFIRMED\",\n  \"total\": 209.35,\n  \"pharmacyId\": 7,\n  \"pharmacyName\": \"صيدلية الشفاء\",\n  \"pharmacyCode\": null,\n  \"pharmacyNumber\": \"01008042755\",\n  \"pharmacyCity\": \"Fayoum\",\n  \"pharmacyAddress\": \"الفيوم\",\n  \"items\": [\n    {\n      \"code\": 100001,\n      \"name\": \"سبيركودا 20 قرص\",\n      \"qty\": 1,\n      \"price\": 265.0,\n      \"discount\": 21.0\n    }\n  ],\n  \"payment\": null\n}"
             },
             {
               "name": "404 Order not found",
@@ -2534,7 +2534,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"orderId\": 21846,\n  \"status\": \"CONFIRMED\",\n  \"total\": 209.35,\n  \"pharmacyId\": 7,\n  \"pharmacyName\": \"صيدلية الشفاء\",\n  \"pharmacyCode\": null,\n  \"pharmacyNumber\": \"01008042755\",\n  \"pharmacyCity\": \"Fayoum\",\n  \"pharmacyAddress\": \"الفيوم\",\n  \"items\": [\n    {\n      \"code\": 100001,\n      \"name\": \"سبيركودا 20 قرص\",\n      \"qty\": 1,\n      \"price\": 265.0,\n      \"discount\": 21.0\n    }\n  ]\n}"
+              "body": "{\n  \"orderId\": 21846,\n  \"status\": \"CONFIRMED\",\n  \"total\": 209.35,\n  \"pharmacyId\": 7,\n  \"pharmacyName\": \"صيدلية الشفاء\",\n  \"pharmacyCode\": null,\n  \"pharmacyNumber\": \"01008042755\",\n  \"pharmacyCity\": \"Fayoum\",\n  \"pharmacyAddress\": \"الفيوم\",\n  \"items\": [\n    {\n      \"code\": 100001,\n      \"name\": \"سبيركودا 20 قرص\",\n      \"qty\": 1,\n      \"price\": 265.0,\n      \"discount\": 21.0\n    }\n  ],\n  \"payment\": null\n}"
             },
             {
               "name": "201 Created",
@@ -2581,7 +2581,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"orderId\": 21846,\n  \"status\": \"CONFIRMED\",\n  \"total\": 209.35,\n  \"pharmacyId\": 7,\n  \"pharmacyName\": \"صيدلية الشفاء\",\n  \"pharmacyCode\": null,\n  \"pharmacyNumber\": \"01008042755\",\n  \"pharmacyCity\": \"Fayoum\",\n  \"pharmacyAddress\": \"الفيوم\",\n  \"items\": [\n    {\n      \"code\": 100001,\n      \"name\": \"سبيركودا 20 قرص\",\n      \"qty\": 1,\n      \"price\": 265.0,\n      \"discount\": 21.0\n    }\n  ]\n}"
+              "body": "{\n  \"orderId\": 21846,\n  \"status\": \"CONFIRMED\",\n  \"total\": 209.35,\n  \"pharmacyId\": 7,\n  \"pharmacyName\": \"صيدلية الشفاء\",\n  \"pharmacyCode\": null,\n  \"pharmacyNumber\": \"01008042755\",\n  \"pharmacyCity\": \"Fayoum\",\n  \"pharmacyAddress\": \"الفيوم\",\n  \"items\": [\n    {\n      \"code\": 100001,\n      \"name\": \"سبيركودا 20 قرص\",\n      \"qty\": 1,\n      \"price\": 265.0,\n      \"discount\": 21.0\n    }\n  ],\n  \"payment\": null\n}"
             },
             {
               "name": "409 Price changed - correct price in details",

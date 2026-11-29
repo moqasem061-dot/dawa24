@@ -15,6 +15,8 @@ import (
 // suppliers whose customer code the buyer still has to give (S5).
 type CheckoutExtras struct {
 	MissingERPCodes []ErpCodeNeed
+	StryveAvailable bool
+	StryveReasons []string
 }
 
 templ CustomerCheckout(cart *commerce.Cart, branches []*CheckoutBranchItem, wallet *billing.Wallet, paymentMethods []*billing.PlatformPaymentMethod, userPaymentMethods []*billing.UserPaymentMethod, lang, dir string) {
@@ -97,12 +99,7 @@ templ CustomerCheckoutWithExtras(cart *commerce.Cart, branches []*CheckoutBranch
 									</div>
 
 									if buying, has := authctx.BuyingBranchFrom(ctx); !has || !buying.IsLocked {
-										<a href={ templ.SafeURL(func() string {
-											if actor := authctx.FromContext(ctx); actor.IsVendor() {
-												return "/vendor/branches"
-											}
-											return "/customer/branches"
-										}()) } class="btn btn-secondary btn-sm font-bold gap-1">
+										<a href={ templ.SafeURL(func() string { return checkoutDefaultMethod(paymentMethods, wallet, cart, extras.StryveAvailable) }()) } class="btn btn-secondary btn-sm font-bold gap-1">
 											@components.IconPlus("icon-xs")
 											<span>{ i18n.T(lang, "checkout.manage_branches") }</span>
 										</a>
@@ -135,7 +132,7 @@ templ CustomerCheckoutWithExtras(cart *commerce.Cart, branches []*CheckoutBranch
 									return "cod"
 								}()) }>
 									<!-- Organization Wallet Payment -->
-									if wallet != nil {
+									if wallet != nil && checkoutHasMethod(paymentMethods, "wallet") {
 										{{ hasFunds := cart == nil || wallet.AvailableBalance.Minor() >= CartTotal(cart).Minor() }}
 										<label
 											class={ "checkout-branch-item", templ.KV("opacity-75 bg-surface-raised cursor-not-allowed", !hasFunds) }
@@ -145,7 +142,7 @@ templ CustomerCheckoutWithExtras(cart *commerce.Cart, branches []*CheckoutBranch
 												type="radio"
 												name="payment_method"
 												value="wallet"
-												checked?={ hasFunds }
+												checked?={ checkoutDefaultMethod(paymentMethods, wallet, cart, extras.StryveAvailable) == "wallet" }
 												disabled?={ !hasFunds }
 												@change="selectedMethod = 'wallet'"
 												class="form-radio mt-1 text-brand"
@@ -183,6 +180,7 @@ templ CustomerCheckoutWithExtras(cart *commerce.Cart, branches []*CheckoutBranch
 									}
 
 									<!-- Cash on Delivery (COD) -->
+ if checkoutHasMethod(paymentMethods, "cod") {
 									<label
 										class="checkout-branch-item"
 										:class="{ 'border-brand bg-surface-sunken': selectedMethod === 'cod' }"
@@ -191,7 +189,7 @@ templ CustomerCheckoutWithExtras(cart *commerce.Cart, branches []*CheckoutBranch
 											type="radio"
 											name="payment_method"
 											value="cod"
-											checked?={ wallet == nil || (cart != nil && wallet.AvailableBalance.Minor() < CartTotal(cart).Minor()) }
+											checked?={ checkoutDefaultMethod(paymentMethods, wallet, cart, extras.StryveAvailable) == "cod" }
 											@change="selectedMethod = 'cod'"
 											class="form-radio mt-1"
 										/>
@@ -208,9 +206,24 @@ templ CustomerCheckoutWithExtras(cart *commerce.Cart, branches []*CheckoutBranch
 										</div>
 									</label>
 
+ }
+
+									if extras.StryveAvailable && checkoutHasMethod(paymentMethods, "stryve") {
+										<label class="checkout-branch-item">
+											<input type="radio" class="form-radio mt-1" name="payment_method" value="stryve" checked?={ checkoutDefaultMethod(paymentMethods, wallet, cart, extras.StryveAvailable) == "stryve" } @change="selectedMethod = 'stryve'"/>
+											<span class="d-flex flex-col gap-2">
+												<strong class="text-primary">{ i18n.T(lang,"supplierpay.checkout.title") }</strong>
+												<span class="text-sm text-secondary">{ i18n.T(lang,"supplierpay.checkout.notice") }</span>
+											</span>
+										</label>
+									} else {
+										for _,reason:=range extras.StryveReasons {
+											<p class="text-sm text-secondary m-0">{ reason }</p>
+										}
+									}
 									<!-- Other Active Platform Payment Methods (InstaPay, Bank Transfer, Mobile Wallets, Cards) -->
 									for _, pm := range paymentMethods {
-										if pm != nil && pm.ID != "wallet" && pm.ID != "cod" && pm.ProviderType != "cash" {
+										if pm.AvailableForCheckout() && pm.ID != "wallet" && pm.ID != "cod" && pm.ID != "stryve" {
 											{{ matchingSaved := FilterUserPaymentMethodsByProvider(userPaymentMethods, pm.ProviderType) }}
 											<div
 												class="checkout-branch-item flex-col items-stretch gap-3 transition-colors"
@@ -221,6 +234,7 @@ templ CustomerCheckoutWithExtras(cart *commerce.Cart, branches []*CheckoutBranch
 														type="radio"
 														name="payment_method"
 														value={ pm.ID }
+ checked?={ checkoutDefaultMethod(paymentMethods, wallet, cart, extras.StryveAvailable) == pm.ID }
 														@change={ fmt.Sprintf("selectedMethod = %q", pm.ID) }
 														class="form-radio mt-1 text-brand"
 													/>

@@ -9,6 +9,7 @@ import (
 	"github.com/moqasem061-dot/dawa24/internal/modules/identity"
 	"github.com/moqasem061-dot/dawa24/internal/modules/org"
 	"github.com/moqasem061-dot/dawa24/internal/modules/promo"
+	"github.com/moqasem061-dot/dawa24/internal/modules/supplierpay"
 	"github.com/moqasem061-dot/dawa24/internal/modules/workflow"
 	"github.com/moqasem061-dot/dawa24/internal/platform/database"
 	"github.com/moqasem061-dot/dawa24/internal/shared/apperr"
@@ -22,8 +23,9 @@ type apiQuoteResolver struct {
 	promo    *promo.Service
 	coverage *workflow.CoverageService
 	// paymentMethod and addresses back checkBuyerChoices.
-	paymentMethod func(context.Context, string) (*billing.PlatformPaymentMethod, error)
-	addresses     func(context.Context, int64) ([]*identity.UserAddress, error)
+	paymentMethod     func(context.Context, string) (*billing.PlatformPaymentMethod, error)
+	addresses         func(context.Context, int64) ([]*identity.UserAddress, error)
+	stryveEligibility func(context.Context, []int64) (supplierpay.Eligibility, error)
 }
 
 func (q *apiQuoteResolver) quote(ctx context.Context, requested commerce.CheckoutInput) (commerce.CheckoutInput, error) {
@@ -109,6 +111,9 @@ func (q *apiQuoteResolver) quote(ctx context.Context, requested commerce.Checkou
 		if offerTotals[offerID].Minor() < minimum.Minor() {
 			return commerce.CheckoutInput{}, apperr.Validation("checkout.min_order_not_met", "لم يصل الطلب إلى الحد الأدنى للعرض. Order total is below the offer minimum.", nil)
 		}
+	}
+	if err := q.checkStryveChoice(ctx, requested); err != nil {
+		return commerce.CheckoutInput{}, err
 	}
 	return requested, nil
 }

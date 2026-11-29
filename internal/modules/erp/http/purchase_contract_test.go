@@ -38,10 +38,10 @@ func TestPurchaseContractKeySets(t *testing.T) {
 		t.Fatalf("status = %d, body %s", w.Code, w.Body.String())
 	}
 	// The created order is the partner's order shape: a bare object with
-	// exactly these ten fields, and items with exactly five.
+	// exactly these eleven fields, and items with exactly five.
 	order := decodeEnvelope(t, w)
 	pinKeys(t, "purchase order", order, "orderId", "status", "total", "pharmacyId", "pharmacyName",
-		"pharmacyCode", "pharmacyNumber", "pharmacyCity", "pharmacyAddress", "items")
+		"pharmacyCode", "pharmacyNumber", "pharmacyCity", "pharmacyAddress", "items", "payment")
 	item := order["items"].([]any)[0].(map[string]any)
 	pinKeys(t, "item", item, "code", "name", "qty", "price", "discount")
 }

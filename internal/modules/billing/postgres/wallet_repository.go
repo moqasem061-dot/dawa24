@@ -14,7 +14,8 @@ import (
 
 // Repository implements billing.Repository using PostgreSQL.
 type Repository struct {
-	db *database.DB
+	db                 *database.DB
+	shipmentSettlement func(context.Context, pgx.Tx, ShipmentSettlement) error
 }
 
 // NewRepository creates a new billing PostgreSQL repository.

@@ -1,0 +1,300 @@
+package pages
+
+import (
+	"github.com/moqasem061-dot/dawa24/internal/shared/i18n"
+	"github.com/moqasem061-dot/dawa24/internal/ui/components"
+	"github.com/moqasem061-dot/dawa24/internal/ui/layouts"
+)
+
+// StryveConnectionView is the supplier's connection as the settings page shows
+// it. It is built from supplierpay.Connection, which has no credential or
+// ciphertext field, and its strings are already localized and formatted: the
+// page never receives a secret to leak.
+type StryveConnectionView struct {
+	// Status is "active", "off" or "disconnected".
+	Status string
+	// Suspended is true while the platform has frozen the connection;
+	// SuspensionReason is the localized reason the admin gave.
+	Suspended        bool
+	SuspensionReason string
+	// Hint is the last four characters of the connected client ID.
+	Hint         string
+	ConnectedAt  string
+	LastOK       string
+	LastProblem  string
+	OpenInvoices int
+	// HasPending, PendingHint and PendingAt describe a replacement waiting out
+	// its 24 hour hold.
+	HasPending  bool
+	PendingHint string
+	PendingAt   string
+}
+
+// VendorStryveData is everything the Stryve settings page renders.
+type VendorStryveData struct {
+	// Available is false while the platform switch is off: the page then only
+	// explains that, and offers no form.
+	Available          bool
+	CallbackConfigured bool
+	CallbackURL        string
+	// Connection is nil when the supplier has never connected.
+	Connection *StryveConnectionView
+	// NeedsCode is true when the signed-in user has two-step sign-in on, so the
+	// forms ask for a verification code as well.
+	NeedsCode     bool
+	NoticeKind    string
+	NoticeMessage string
+}
+
+// stryveBase is the one route prefix of the page.
+const stryveBase = "/vendor/settings/payments/stryve"
+
+// VendorStryveSettingsPage renders /vendor/settings/payments/stryve.
+templ VendorStryveSettingsPage(data VendorStryveData, lang, dir string) {
+	@layouts.VendorShell(i18n.T(lang, "supplierpay.ui.title"), "payment_integration", lang, dir) {
+		<div class="page-container">
+			<div class="glass-panel p-6 mb-6">
+				<div class="d-flex items-center gap-3">
+					<div class="user-avatar-badge text-xl text-brand">
+						@components.IconShield("icon-sm")
+					</div>
+					<div class="stack-sm">
+						<h1 class="text-2xl font-black text-primary m-0">{ i18n.T(lang, "supplierpay.ui.title") }</h1>
+						<p class="text-xs text-secondary m-0">{ i18n.T(lang, "supplierpay.ui.intro") }</p>
+					</div>
+				</div>
+			</div>
+			@stryveNotice(data, lang)
+			if !data.Available {
+				<div class="alert alert-warning mb-4 p-4 d-flex items-center gap-3" role="alert">
+					@components.IconAlertCircle("icon-xs")
+					<span class="font-bold text-sm">{ i18n.T(lang, "supplierpay.ui.not_available") }</span>
+				</div>
+			}
+			if data.Connection != nil {
+				@stryveStatusCard(*data.Connection, lang)
+				@stryveCallbackSettings(data, lang)
+				if data.Connection.Suspended {
+					@stryveSuspendedBanner(*data.Connection, lang)
+				}
+				if data.Connection.HasPending {
+					@stryvePendingBanner(*data.Connection, data.Available, lang)
+				}
+			}
+			if data.Available {
+				@stryveConnectForm(data, lang)
+				if data.Connection != nil && data.Connection.Status != "disconnected" {
+					@stryveSwitchPanel(*data.Connection, lang)
+					@stryveDisconnectForm(data, lang)
+				}
+			}
+		</div>
+	}
+}
+
+templ stryveNotice(data VendorStryveData, lang string) {
+	if data.NoticeMessage != "" {
+		if data.NoticeKind == "error" {
+			<div class="alert alert-danger mb-4 p-4 d-flex items-center gap-3" role="alert">
+				@components.IconAlertCircle("icon-xs")
+				<span class="font-bold text-sm">{ data.NoticeMessage }</span>
+			</div>
+		} else {
+			<div class="alert alert-success mb-4 p-4 d-flex items-center gap-3" role="status">
+				@components.IconCheckCircle("icon-xs")
+				<span class="font-bold text-sm">{ data.NoticeMessage }</span>
+			</div>
+		}
+	}
+}
+
+templ stryveStatusCard(c StryveConnectionView, lang string) {
+	<div class="glass-panel p-6 mb-6">
+		<div class="d-grid grid-auto-fit-sm gap-4">
+			<div class="stack-sm">
+				<span class="text-xs text-secondary font-bold">{ i18n.T(lang, "supplierpay.ui.status") }</span>
+				<div>
+					if c.Suspended {
+						@components.Badge(components.BadgeProps{Label: i18n.T(lang, "supplierpay.ui.status.suspended"), Tone: "rose"})
+					} else if c.Status == "active" {
+						@components.Badge(components.BadgeProps{Label: i18n.T(lang, "supplierpay.ui.status.active"), Tone: "emerald"})
+					} else if c.Status == "off" {
+						@components.Badge(components.BadgeProps{Label: i18n.T(lang, "supplierpay.ui.status.off"), Tone: "amber"})
+					} else {
+						@components.Badge(components.BadgeProps{Label: i18n.T(lang, "supplierpay.ui.status.disconnected"), Tone: "rose"})
+					}
+				</div>
+			</div>
+			if c.Hint != "" {
+				<div class="stack-sm">
+					<span class="text-xs text-secondary font-bold">{ i18n.T(lang, "supplierpay.ui.account") }</span>
+					<span class="font-bold">
+						{ i18n.T(lang, "supplierpay.ui.account_hint") }
+						<code class="font-mono" dir="ltr">••••{ c.Hint }</code>
+					</span>
+				</div>
+			}
+			<div class="stack-sm">
+				<span class="text-xs text-secondary font-bold">{ i18n.T(lang, "supplierpay.ui.connected_at") }</span>
+				<span class="tabular-nums" dir="ltr">{ c.ConnectedAt }</span>
+			</div>
+			<div class="stack-sm">
+				<span class="text-xs text-secondary font-bold">{ i18n.T(lang, "supplierpay.ui.last_ok") }</span>
+				<span class="tabular-nums" dir="ltr">{ c.LastOK }</span>
+			</div>
+			if c.LastProblem != "" {
+				<div class="stack-sm">
+					<span class="text-xs text-secondary font-bold">{ i18n.T(lang, "supplierpay.ui.last_error") }</span>
+					<span class="text-danger font-bold text-sm">{ c.LastProblem }</span>
+				</div>
+			}
+			<div class="stack-sm">
+				<span class="text-xs text-secondary font-bold">{ i18n.T(lang, "supplierpay.ui.open_invoices") }</span>
+				<span class="tabular-nums font-bold">{ stryveItoa(c.OpenInvoices) }</span>
+			</div>
+		</div>
+	</div>
+}
+
+templ stryveSuspendedBanner(c StryveConnectionView, lang string) {
+	<div class="alert alert-danger mb-4 p-4 stack-sm" role="alert">
+		<span class="font-black text-sm">{ i18n.T(lang, "supplierpay.ui.suspended_title") }</span>
+		<span class="text-sm">{ i18n.T(lang, "supplierpay.ui.suspended_body") }</span>
+		if c.SuspensionReason != "" {
+			<span class="font-bold text-sm">{ c.SuspensionReason }</span>
+		}
+	</div>
+}
+
+templ stryvePendingBanner(c StryveConnectionView, available bool, lang string) {
+	<div class="alert alert-warning mb-4 p-4 d-flex items-center justify-between flex-wrap gap-3" role="status">
+		<div class="stack-sm">
+			<span class="font-black text-sm">{ i18n.T(lang, "supplierpay.ui.pending_title") }</span>
+			<span class="text-sm">{ stryveTr(lang, "supplierpay.ui.pending_body", c.PendingHint, c.PendingAt) }</span>
+		</div>
+		if available {
+			<form method="POST" class="m-0" action={ templ.SafeURL(stryveBase + "/pending/cancel") }>
+				<button type="submit" class="btn btn-secondary btn-sm font-bold">{ i18n.T(lang, "supplierpay.ui.pending_cancel") }</button>
+			</form>
+		}
+	</div>
+}
+
+// stryveConnectForm is the write-only connect / replace form. It never carries a
+// stored value back to the browser: every field starts empty on every render.
+templ stryveConnectForm(data VendorStryveData, lang string) {
+	<div class="glass-panel p-6 mb-6">
+		<h2 class="text-lg font-black text-primary mt-0">
+			if data.Connection != nil && data.Connection.Status != "disconnected" {
+				{ i18n.T(lang, "supplierpay.ui.replace_title") }
+			} else {
+				{ i18n.T(lang, "supplierpay.ui.connect_title") }
+			}
+		</h2>
+		if data.Connection != nil && data.Connection.Status != "disconnected" {
+			<p class="text-sm text-secondary">{ i18n.T(lang, "supplierpay.ui.replace_hold") }</p>
+		}
+		<p class="text-xs text-secondary">{ i18n.T(lang, "supplierpay.ui.write_only") } { i18n.T(lang, "supplierpay.ui.test_note") }</p>
+		<form method="POST" autocomplete="off" class="d-flex flex-col gap-3 m-0" action={ templ.SafeURL(stryveBase) }>
+			<div class="form-group m-0">
+				<label class="form-label text-xs font-bold" for="stryve-client-id">{ i18n.T(lang, "supplierpay.ui.client_id") }</label>
+				<input type="text" id="stryve-client-id" name="client_id" required maxlength="256" autocomplete="off" autocapitalize="off" spellcheck="false" class="form-control font-mono" dir="ltr"/>
+			</div>
+			<div class="form-group m-0">
+				<label class="form-label text-xs font-bold" for="stryve-client-secret">{ i18n.T(lang, "supplierpay.ui.client_secret") }</label>
+				<input type="password" id="stryve-client-secret" name="client_secret" required maxlength="256" autocomplete="new-password" class="form-control font-mono" dir="ltr"/>
+			</div>
+			<div class="form-group m-0">
+				<label class="form-label text-xs font-bold" for="stryve-signing-key">{ i18n.T(lang, "supplierpay.ui.signing_key") }</label>
+				<input type="password" id="stryve-signing-key" name="signing_key" required maxlength="256" autocomplete="new-password" class="form-control font-mono" dir="ltr"/>
+			</div>
+			<p class="text-xs text-secondary m-0">{ i18n.T(lang, "supplierpay.ui.stepup_hint") }</p>
+			@stryveStepUpFields("connect", data.NeedsCode, lang)
+			<div>
+				<button type="submit" class="btn btn-primary font-bold">
+					if data.Connection != nil && data.Connection.Status != "disconnected" {
+						{ i18n.T(lang, "supplierpay.ui.replace_submit") }
+					} else {
+						{ i18n.T(lang, "supplierpay.ui.connect_submit") }
+					}
+				</button>
+			</div>
+		</form>
+	</div>
+}
+
+// stryveStepUpFields asks the user to confirm who they are. prefix keeps the
+// element ids of two forms on one page distinct.
+templ stryveStepUpFields(prefix string, needsCode bool, lang string) {
+	<div class="form-group m-0">
+		<label class="form-label text-xs font-bold" for={ "stryve-" + prefix + "-password" }>{ i18n.T(lang, "supplierpay.ui.current_password") }</label>
+		<input type="password" id={ "stryve-" + prefix + "-password" } name="current_password" required maxlength="256" autocomplete="current-password" class="form-control" dir="ltr"/>
+	</div>
+	if needsCode {
+		<div class="form-group m-0">
+			<label class="form-label text-xs font-bold" for={ "stryve-" + prefix + "-totp" }>{ i18n.T(lang, "supplierpay.ui.totp_code") }</label>
+			<input type="text" id={ "stryve-" + prefix + "-totp" } name="totp_code" required inputmode="numeric" maxlength="20" autocomplete="one-time-code" class="form-control font-mono" dir="ltr"/>
+		</div>
+	}
+}
+
+templ stryveSwitchPanel(c StryveConnectionView, lang string) {
+	<div class="glass-panel p-6 mb-6 d-flex items-center justify-between flex-wrap gap-3">
+		<p class="text-sm text-secondary m-0">{ i18n.T(lang, "supplierpay.ui.switch_help") }</p>
+		<form method="POST" class="m-0" action={ templ.SafeURL(stryveBase + "/toggle") }>
+			<button type="submit" class="btn btn-secondary btn-sm font-bold">
+				if c.Status == "off" {
+					{ i18n.T(lang, "supplierpay.ui.switch_on") }
+				} else {
+					{ i18n.T(lang, "supplierpay.ui.switch_off") }
+				}
+			</button>
+		</form>
+	</div>
+}
+
+templ stryveDisconnectForm(data VendorStryveData, lang string) {
+	<div class="glass-panel p-6 mb-6">
+		<h2 class="text-lg font-black text-danger mt-0">{ i18n.T(lang, "supplierpay.ui.disconnect_title") }</h2>
+		<p class="text-sm text-secondary">{ i18n.T(lang, "supplierpay.ui.disconnect_help") }</p>
+		<form method="POST" autocomplete="off" class="d-flex flex-col gap-3 m-0" action={ templ.SafeURL(stryveBase + "/disconnect") }>
+			@stryveStepUpFields("disconnect", data.NeedsCode, lang)
+			<label class="d-flex items-center gap-2 text-sm font-bold">
+				<input type="checkbox" name="cancel_unpaid" value="1"/>
+				<span>{ i18n.T(lang, "supplierpay.ui.cancel_unpaid") }</span>
+			</label>
+			<label class="d-flex items-center gap-2 text-sm font-bold">
+				<input type="checkbox" name="confirm" value="1" required/>
+				<span>{ i18n.T(lang, "supplierpay.ui.disconnect_confirm") }</span>
+			</label>
+			<div>
+				<button type="submit" class="btn btn-outline-danger font-bold">{ i18n.T(lang, "supplierpay.ui.disconnect_submit") }</button>
+			</div>
+		</form>
+	</div>
+}
+
+templ stryveCallbackSettings(data VendorStryveData, lang string) {
+	<section class="glass-panel p-6 mb-6 stack-md">
+		<h2 class="text-lg font-bold">{ i18n.T(lang,"supplierpay.callback.title") }</h2>
+		<p class="text-sm text-secondary">{ i18n.T(lang,"supplierpay.callback.help") }</p>
+		if data.CallbackURL != "" {
+			<div class="alert alert-warning stack-sm">
+				<p>{ i18n.T(lang,"supplierpay.callback.once") }</p>
+				<code dir="ltr" class="text-break">{ data.CallbackURL }</code>
+			</div>
+		}
+		if data.CallbackConfigured {
+			<p class="badge badge-emerald">{ i18n.T(lang,"supplierpay.callback.configured") }</p>
+		}
+		<form method="POST" action="/vendor/settings/payments/stryve/callback" class="stack-md" autocomplete="off">
+			@stryveStepUpFields("callback", data.NeedsCode, lang)
+			<div class="d-flex gap-2 flex-wrap">
+				<button type="submit" class="btn btn-primary">{ i18n.T(lang,"supplierpay.callback.create") }</button>
+				if data.CallbackConfigured {
+					<button type="submit" name="remove" value="1" class="btn btn-secondary">{ i18n.T(lang,"supplierpay.callback.remove") }</button>
+				}
+			</div>
+		</form>
+	</section>
+}

@@ -9,6 +9,7 @@ import (
 
 	"github.com/moqasem061-dot/dawa24/internal/modules/billing"
 	"github.com/moqasem061-dot/dawa24/internal/platform/authctx"
+	"github.com/moqasem061-dot/dawa24/internal/platform/database"
 
 	"github.com/moqasem061-dot/dawa24/internal/shared/i18n"
 )
@@ -23,6 +24,7 @@ func (h *UIHandler) AdminPlatformPaymentMethodSubmit(w http.ResponseWriter, r *h
 		return
 	}
 
+	ctx = database.WithAuditActorID(ctx, actor.UserID)
 	_ = r.ParseForm()
 	id := strings.TrimSpace(strings.ToLower(r.PostFormValue("id")))
 	if id == "" {
@@ -88,6 +90,7 @@ func (h *UIHandler) AdminPlatformPaymentMethodToggleSubmit(w http.ResponseWriter
 		return
 	}
 
+	ctx = database.WithAuditActorID(ctx, actor.UserID)
 	_ = r.ParseForm()
 	id := strings.TrimSpace(r.PostFormValue("id"))
 	enabledStr := r.PostFormValue("enabled")
@@ -121,6 +124,7 @@ func (h *UIHandler) AdminPlatformPaymentMethodToggleCheckoutSubmit(w http.Respon
 		return
 	}
 
+	ctx = database.WithAuditActorID(ctx, actor.UserID)
 	_ = r.ParseForm()
 	id := strings.TrimSpace(r.PostFormValue("id"))
 	enabledStr := r.PostFormValue("enabled")
@@ -137,9 +141,9 @@ func (h *UIHandler) AdminPlatformPaymentMethodToggleCheckoutSubmit(w http.Respon
 		}
 	}
 
-	msg := "تم تعطيل وسيلة الدفع عند طلب الشراء بنجاح."
+	msg := i18n.T(lang, "admin.pm.checkout_disabled")
 	if enabled {
-		msg = "تم تفعيل وسيلة الدفع عند طلب الشراء بنجاح."
+		msg = i18n.T(lang, "admin.pm.checkout_enabled")
 	}
 	h.redirectWithNotice(w, r, "/admin/settings?tab=payment_methods", "success", msg)
 }
@@ -154,6 +158,7 @@ func (h *UIHandler) AdminPlatformPaymentMethodDeleteSubmit(w http.ResponseWriter
 		return
 	}
 
+	ctx = database.WithAuditActorID(ctx, actor.UserID)
 	id := chi.URLParam(r, "id")
 	if h.billSvc != nil && id != "" {
 		if err := h.billSvc.DeletePlatformPaymentMethod(ctx, id); err != nil {

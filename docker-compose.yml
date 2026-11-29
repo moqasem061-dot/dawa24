@@ -82,6 +82,14 @@ services:
       - ERP_KEY_PEPPER=${ERP_KEY_PEPPER:-}
       - ERP_DEFAULT_RATE_PER_MINUTE=${ERP_DEFAULT_RATE_PER_MINUTE:-600}
       - ERP_MAX_BATCH_ITEMS=${ERP_MAX_BATCH_ITEMS:-50000}
+      # Stryve supplier payments (specs/003). Off by default. The encryption keys are read
+      # from the docker secret below, never from an environment value.
+      - STRYVE_ENABLED=${STRYVE_ENABLED:-false}
+      - STRYVE_BASE_URL=${STRYVE_BASE_URL:-}
+      - STRYVE_PAY_HOSTS=${STRYVE_PAY_HOSTS:-}
+      - STRYVE_GLOBAL_RPM=${STRYVE_GLOBAL_RPM:-50}
+      - SECRETS_ENCRYPTION_KEYS_FILE=/run/secrets/dawa24_secrets_keys
+      - SECRETS_ACTIVE_KEY_ID=${SECRETS_ACTIVE_KEY_ID:-}
       - GOOGLE_MAPS_API_KEY=${GOOGLE_MAPS_API_KEY:-}
       - LOG_LEVEL=${LOG_LEVEL:-info}
       - LOG_FORMAT=json
@@ -123,6 +131,8 @@ services:
     dns:
       - 1.1.1.1
       - 8.8.8.8
+    secrets:
+      - dawa24_secrets_keys
     networks:
       - default
       - postgresql-psr0_default
@@ -175,6 +185,14 @@ services:
       - ERP_KEY_PEPPER=${ERP_KEY_PEPPER:-}
       - ERP_DEFAULT_RATE_PER_MINUTE=${ERP_DEFAULT_RATE_PER_MINUTE:-600}
       - ERP_MAX_BATCH_ITEMS=${ERP_MAX_BATCH_ITEMS:-50000}
+      # Stryve supplier payments (specs/003). Off by default. The encryption keys are read
+      # from the docker secret below, never from an environment value.
+      - STRYVE_ENABLED=${STRYVE_ENABLED:-false}
+      - STRYVE_BASE_URL=${STRYVE_BASE_URL:-}
+      - STRYVE_PAY_HOSTS=${STRYVE_PAY_HOSTS:-}
+      - STRYVE_GLOBAL_RPM=${STRYVE_GLOBAL_RPM:-50}
+      - SECRETS_ENCRYPTION_KEYS_FILE=/run/secrets/dawa24_secrets_keys
+      - SECRETS_ACTIVE_KEY_ID=${SECRETS_ACTIVE_KEY_ID:-}
       - LOG_LEVEL=${LOG_LEVEL:-info}
       - LOG_FORMAT=json
       - SMTP_HOST=${SMTP_HOST:-smtp.hostinger.com}
@@ -195,6 +213,8 @@ services:
       - STORAGE_PUBLIC_BASE_URL=${STORAGE_PUBLIC_BASE_URL:-}
     volumes:
       - ${DATA_VOLUME_PATH:-/var/${COMPOSE_PROJECT_NAME:-dawa24}/data}:/app/data
+    secrets:
+      - dawa24_secrets_keys
     networks:
       - default
       - postgresql-psr0_default
@@ -222,3 +242,10 @@ networks:
 
 volumes:
   redis-data:
+
+# Encryption keys for supplier credentials (specs/003). A file with "id:base64" lines,
+# mode 0400, kept outside the repository and outside .env backups. The file must exist
+# (it may be empty while STRYVE_ENABLED=false). Generate a key with: openssl rand -base64 32
+secrets:
+  dawa24_secrets_keys:
+    file: ${SECRETS_KEYS_FILE_PATH:-./secrets/dawa24_secrets_keys}

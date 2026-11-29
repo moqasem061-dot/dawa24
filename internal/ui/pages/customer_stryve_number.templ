@@ -1,0 +1,48 @@
+package pages
+
+import (
+	"github.com/moqasem061-dot/dawa24/internal/platform/authctx"
+	"github.com/moqasem061-dot/dawa24/internal/shared/i18n"
+	"github.com/moqasem061-dot/dawa24/internal/ui/layouts"
+	"strconv"
+)
+
+type StryveNumberBranch struct {
+	ID   int64
+	Name string
+}
+type StryveNumberPage struct {
+	Action, SignupURL, Back string
+	Branches                []StryveNumberBranch
+	Saved                   bool
+}
+
+templ CustomerStryveNumber(data StryveNumberPage, lang, dir string) {
+	@layouts.ShellFor(i18n.T(lang, "supplierpay.number.title"), "wallet", lang, dir, authctx.FromContext(ctx)) {
+		<main class="page-container max-w-lg stack-md">
+			<h1 class="text-xl font-bold">{ i18n.T(lang,"supplierpay.number.title") }</h1>
+			<p class="text-secondary">{ i18n.T(lang,"supplierpay.number.notice") }</p>
+			if data.Saved {
+				<p role="status">{ i18n.T(lang,"supplierpay.number.saved") }</p>
+			}
+			<form method="POST" action={ templ.SafeURL(data.Action) } class="stack-md">
+				if len(data.Branches)>0 {
+					<label for="stryve-number-branch">{ i18n.T(lang,"supplierpay.number.branch") }</label>
+					<select id="stryve-number-branch" name="branch" required class="form-select">
+						for _,branch:=range data.Branches {
+							<option value={ strconv.FormatInt(branch.ID, 10) }>{ branch.Name }</option>
+						}
+					</select>
+				}
+				<label for="stryve-mobile">{ i18n.T(lang,"supplierpay.number.mobile") }</label>
+				<input id="stryve-mobile" name="mobile_number" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" required maxlength="32" class="form-input"/>
+				<button type="submit" class="btn btn-primary">{ i18n.T(lang,"supplierpay.number.confirm") }</button>
+			</form>
+			if data.SignupURL!="" {
+				<p>{ i18n.T(lang,"supplierpay.number.not_found") }</p>
+				<a href={ templ.SafeURL(data.SignupURL) } rel="noreferrer" class="btn btn-secondary">{ i18n.T(lang,"supplierpay.number.signup") }</a>
+			}
+			<a href={ templ.SafeURL(data.Back) } class="btn btn-secondary">{ i18n.T(lang,"supplierpay.buyer.back") }</a>
+		</main>
+	}
+}

@@ -80,6 +80,15 @@ func (r *Repository) AcceptNegotiation(ctx context.Context, orderID, vendorOrgID
 			  AND status IN ('pending', 'processing', 'on_hold');`, orderID, vendorOrgID); err != nil {
 			return err
 		}
+		if r.accepted != nil {
+			for _, shipment := range own {
+				if shipment.Status != commerce.StatusConfirmed {
+					if err := r.accepted(txCtx, tx, shipment.ID, actorID); err != nil {
+						return err
+					}
+				}
+			}
+		}
 		// The order is accepted only when every supplier on it has accepted its
 		// own part. Until then it stays pending, so the next supplier can accept.
 		var awaiting int

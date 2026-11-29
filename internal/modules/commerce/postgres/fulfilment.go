@@ -44,7 +44,8 @@ func (r *Repository) GetShipmentByID(ctx context.Context, id int64) (*commerce.O
 			       status, subtotal, shipping_fee, total_amount, tracking_number,
 			       carrier_name, delivery_code, delivery_attempts, delivery_locked_until,
 			       delivery_notes, collected_amount_minor, delivered_by_courier_at,
-			       shipped_at, delivered_at, created_at, updated_at, delivery_pin_required
+			       shipped_at, delivered_at, created_at, updated_at, delivery_pin_required,
+ payment_method_override,manual_paid_at,wallet_paid_amount,wallet_paid_at,wallet_refunded_amount
 			FROM commerce.order_shipments
 			WHERE id = $1;
 		`
@@ -55,6 +56,7 @@ func (r *Repository) GetShipmentByID(ctx context.Context, id int64) (*commerce.O
 			&s.CarrierName, &s.DeliveryCode, &s.DeliveryAttempts, &s.DeliveryLockedUntil,
 			&s.DeliveryNotes, &s.CollectedAmountMinor, &s.DeliveredByCourierAt,
 			&s.ShippedAt, &s.DeliveredAt, &s.CreatedAt, &s.UpdatedAt, &s.DeliveryPINRequired,
+			&s.PaymentMethodOverride, &s.ManualPaidAt, &s.WalletPaidAmount, &s.WalletPaidAt, &s.WalletRefundedAmount,
 		)
 		if err != nil {
 			return err
@@ -122,7 +124,7 @@ func (r *Repository) updateShipmentStatus(
 		actor := actorOrZero(history.ChangedByUserID)
 		if shipment := findOrderShipment(order, id); shipment != nil &&
 			to == commerce.StatusConfirmed && from != commerce.StatusConfirmed &&
-			commerce.IsWalletPayment(order.PaymentMethod) {
+			commerce.IsWalletPayment(shipment.EffectivePaymentMethod(order.PaymentMethod)) {
 			if err := r.chargeShipment(txCtx, tx, order, shipment, walletUserID, actor); err != nil {
 				return err
 			}
@@ -161,8 +163,19 @@ func (r *Repository) updateShipmentStatus(
 		if err := r.settleShipmentWallet(txCtx, tx, order, id, from, to, actor, history); err != nil {
 			return err
 		}
+		if err := r.syncIntegratedPayment(txCtx, tx, order); err != nil {
+			return err
+		}
 		if hook != nil {
-			return hook(txCtx, tx)
+			if err := hook(txCtx, tx); err != nil {
+				return err
+			}
+		}
+		if err := r.notifyShipmentChanged(txCtx, tx, commerce.ShipmentTransition{OrderID: order.ID, ShipmentID: id, ActorUserID: actor, Status: to}); err != nil {
+			return err
+		}
+		if r.accepted != nil && to == commerce.StatusConfirmed && from != commerce.StatusConfirmed {
+			return r.accepted(txCtx, tx, id, actor)
 		}
 		return nil
 	})

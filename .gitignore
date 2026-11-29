@@ -10,6 +10,11 @@
 /bin/match-baseline
 /tmp/
 *.exe
+*.test
+vendor/
+Thumbs.db
+*.tmp
+*.swp
 /dawa24
 /reports/
 

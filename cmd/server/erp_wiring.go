@@ -3,11 +3,10 @@ package main
 import (
 	"context"
 	"log/slog"
-	"sync"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/jackc/pgx/v5"
 	"github.com/moqasem061-dot/dawa24/internal/composition/erpports"
+	"github.com/moqasem061-dot/dawa24/internal/composition/supplierpayports"
 	catalog "github.com/moqasem061-dot/dawa24/internal/modules/catalog"
 	catalogPostgres "github.com/moqasem061-dot/dawa24/internal/modules/catalog/postgres"
 	"github.com/moqasem061-dot/dawa24/internal/modules/erp"
@@ -24,8 +23,6 @@ import (
 	"github.com/moqasem061-dot/dawa24/internal/platform/rbac"
 	"github.com/moqasem061-dot/dawa24/internal/platform/safe"
 	"github.com/redis/go-redis/v9"
-	"github.com/riverqueue/river"
-	"github.com/riverqueue/river/rivertype"
 )
 
 func mountERP(r chi.Router, cfg *config.Config, log *slog.Logger, deps *dependencies, db *database.DB) *erp.Service {
@@ -83,44 +80,10 @@ func erpPorts(db *database.DB, deps *dependencies, log *slog.Logger) erp.Ports {
 		StockWriter:   erpports.NewStockWriter(invSvc),
 		Matcher:       erpports.NewMatcher(matchSvc),
 		MatchMemory:   erpports.NewMatchMemory(matchSvc),
-		Enqueuer:      &erpEnqueuer{db: db, log: log},
+		Enqueuer:      queue.NewLazyEnqueuer(db, log),
 		Decider:       deps.erpDecide,
 		Placer:        deps.erpPurchase,
 		SmartOrders:   deps.erpSmartOrder,
+		Payments:      supplierpayports.NewERPPaymentReader(db),
 	}
-}
-
-// erpEnqueuer gives the ERP its insert-only River client. The client is built
-// on first use: the database handle is not connected while routes are mounted,
-// and a failed build is retried on the next call rather than cached.
-type erpEnqueuer struct {
-	db  *database.DB
-	log *slog.Logger
-
-	mu     sync.Mutex
-	client *queue.Client
-}
-
-// EnqueueTx inserts a job inside the caller's transaction (the sync acceptance
-// transaction), so a job that outlives a rolled-back batch can never exist.
-func (e *erpEnqueuer) EnqueueTx(ctx context.Context, tx pgx.Tx, args river.JobArgs, opts *river.InsertOpts) (*rivertype.JobInsertResult, error) {
-	client, err := e.insertClient()
-	if err != nil {
-		return nil, err
-	}
-	return client.EnqueueTx(ctx, tx, args, opts)
-}
-
-func (e *erpEnqueuer) insertClient() (*queue.Client, error) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	if e.client != nil {
-		return e.client, nil
-	}
-	client, err := queue.NewInsertOnly(e.db, e.log)
-	if err != nil {
-		return nil, err
-	}
-	e.client = client
-	return client, nil
 }

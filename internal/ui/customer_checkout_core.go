@@ -88,7 +88,7 @@ func (h *UIHandler) planCheckout(ctx context.Context, actor authctx.Actor, lang 
 			// Only a method the platform lists may be recorded on an order; an
 			// unknown string was accepted and stored before.
 			return nil, &checkoutFailure{Back: "/checkout", Message: "طريقة الدفع المحددة غير معروفة. اختر طريقة دفع من القائمة."}
-		case !pm.IsActive || !pm.IsCheckoutEnabled:
+		case !pm.AvailableForCheckout():
 			return nil, &checkoutFailure{Back: "/checkout", Message: "طريقة الدفع المحددة غير متاحة حالياً عند طلب الشراء."}
 		}
 	}
@@ -155,6 +155,9 @@ func (h *UIHandler) planCheckout(ctx context.Context, actor authctx.Actor, lang 
 		}
 	}
 	h.resolveCheckoutVendors(ctx, items, &input)
+	if paymentMethod == "stryve" && !h.stryveCheckoutAllowed(ctx, input.Items) {
+		return nil, &checkoutFailure{Back: "/checkout", Message: i18n.T(lang, "supplierpay.checkout.unavailable")}
+	}
 
 	return &checkoutPlan{Cart: cart, Items: items, Input: input, BranchID: targetBranchID}, nil
 }

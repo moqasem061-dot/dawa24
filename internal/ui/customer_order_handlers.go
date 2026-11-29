@@ -120,6 +120,7 @@ func (h *UIHandler) CustomerOrderDetailPage(w http.ResponseWriter, r *http.Reque
 	}
 
 	canOverride := actor.Can("commerce.delivery.override")
+	ctx = h.buyerStryveOrderContext(ctx, erpActorOrg(actor), id)
 	h.renderPage(ctx, w, "render customer order detail page", pages.CustomerOrderDetail(order, history, noticeType, noticeMsg, lang, dir, reviewedMap, canOverride))
 }
 

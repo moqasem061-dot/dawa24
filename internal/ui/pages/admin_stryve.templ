@@ -1,0 +1,186 @@
+package pages
+
+import (
+	"fmt"
+	"github.com/moqasem061-dot/dawa24/internal/modules/supplierpay"
+	"github.com/moqasem061-dot/dawa24/internal/shared/format"
+	"github.com/moqasem061-dot/dawa24/internal/shared/i18n"
+	"github.com/moqasem061-dot/dawa24/internal/ui/layouts"
+	"strconv"
+)
+
+type AdminStryveData struct {
+	Overview           supplierpay.AdminOverview
+	Filter             supplierpay.AdminInvoiceFilter
+	From, To, NextLink string
+}
+
+templ AdminStryve(data AdminStryveData, lang, dir string) {
+	@layouts.AdminShell(i18n.T(lang, "supplierpay.admin.title"), "stryve_payments", lang, dir) {
+		{{ tr := i18n.T }}
+		<div class="page-container stack-lg">
+			<section class="glass-panel p-5 stack-md">
+				<h2 class="text-lg font-bold">{ i18n.T(lang,"supplierpay.signal.reviews") }</h2>
+				for _, review := range data.Overview.AmountReviews {
+					<div class="stack-sm border-b pb-3">
+						<p>{ review.SupplierName.Get(i18n.Lang(lang)) } · { review.OrderNumber } · { review.ShipmentNumber } · { review.Amount }</p>
+						<form method="POST" action={ fmt.Sprintf("/admin/payments/stryve/invoices/%d/amount-review/clear", review.ID) } class="stack-sm">
+							<label class="form-label">
+								{ i18n.T(lang,"supplierpay.signal.reason") }
+								<textarea name="reason" required maxlength="500" class="form-control"></textarea>
+							</label>
+							<button type="submit" class="btn btn-secondary">{ i18n.T(lang,"supplierpay.signal.clear") }</button>
+						</form>
+					</div>
+				}
+				<h2 class="text-lg font-bold">{ i18n.T(lang,"supplierpay.signal.recent") }</h2>
+				for _, signal := range data.Overview.Signals {
+					<p class="text-sm">{ signal.SupplierName.Get(i18n.Lang(lang)) } · { signal.At.Format("2006-01-02 15:04") } · { adminSignalOutcome(lang,signal.Outcome) }</p>
+				}
+			</section>
+			<section class="glass-panel p-5 stack-md">
+				<h1 class="text-xl font-bold m-0">{ i18n.T(lang,"supplierpay.admin.title") }</h1>
+				<p class="text-secondary m-0">{ i18n.T(lang,"supplierpay.admin.switch_notice") }</p>
+				<form method="POST" action="/admin/payments/stryve/switch">
+					if data.Overview.Enabled {
+						<input type="hidden" name="enabled" value="false"/>
+						<button type="submit" class="btn btn-secondary">{ i18n.T(lang,"supplierpay.admin.disable") }</button>
+					} else {
+						<input type="hidden" name="enabled" value="true"/>
+						<button type="submit" class="btn btn-primary">{ i18n.T(lang,"supplierpay.admin.enable") }</button>
+					}
+				</form>
+			</section>
+			<section class="glass-panel p-5 stack-md">
+				<h2 class="text-lg font-bold m-0">{ i18n.T(lang,"supplierpay.admin.filters") }</h2>
+				<form method="GET" action="/admin/payments/stryve" class="d-flex flex-wrap gap-3 items-end">
+					<div class="stack-2xs">
+						<label for="stryve-supplier">{ i18n.T(lang,"supplierpay.admin.supplier") }</label>
+						<select id="stryve-supplier" name="supplier" class="form-select">
+							<option value="">{ i18n.T(lang,"common.all") }</option>
+							for _,connection:=range data.Overview.Connections {
+								<option value={ strconv.FormatInt(connection.OrganizationID, 10) } selected?={ connection.OrganizationID==data.Filter.SupplierOrgID }>{ connection.SupplierName.Get(i18n.Lang(lang)) }</option>
+							}
+						</select>
+					</div>
+					<div class="stack-2xs"><label for="stryve-buyer">{ i18n.T(lang,"supplierpay.admin.buyer") }</label><input id="stryve-buyer" name="buyer" class="form-input" value={ data.Filter.BuyerName } maxlength="100"/></div>
+					<div class="stack-2xs"><label for="stryve-order">{ i18n.T(lang,"supplierpay.admin.order") }</label><input id="stryve-order" name="order" class="form-input" value={ data.Filter.OrderNumber } maxlength="100"/></div>
+					<div class="stack-2xs">
+						<label for="stryve-state">{ i18n.T(lang,"supplierpay.admin.status") }</label>
+						<select id="stryve-state" name="status" class="form-select">
+							<option value="">{ i18n.T(lang,"common.all") }</option>
+							for _,status:=range supplierpay.AllInvoiceStatuses() {
+								<option value={ string(status) } selected?={ string(status)==data.Filter.Status }>{ tr(lang,"supplierpay.status."+string(status)) }</option>
+							}
+						</select>
+					</div>
+					<div class="stack-2xs"><label for="stryve-from">{ i18n.T(lang,"supplierpay.admin.from") }</label><input id="stryve-from" type="date" name="from" value={ data.From } class="form-input"/></div>
+					<div class="stack-2xs"><label for="stryve-to">{ i18n.T(lang,"supplierpay.admin.to") }</label><input id="stryve-to" type="date" name="to" value={ data.To } class="form-input"/></div>
+					<button class="btn btn-secondary" type="submit">{ i18n.T(lang,"supplierpay.admin.search") }</button>
+				</form>
+			</section>
+			<section class="glass-panel p-5 stack-md">
+				<h2 class="text-lg font-bold m-0">{ i18n.T(lang,"supplierpay.admin.connections") }</h2>
+				if len(data.Overview.Connections)==0 {
+					<p class="text-secondary">{ i18n.T(lang,"supplierpay.admin.empty") }</p>
+				}
+				for _,connection:=range data.Overview.Connections {
+					<article class="stack-sm border-b pb-4">
+						<div class="d-flex flex-wrap items-center justify-between gap-3">
+							<div class="stack-2xs">
+								<strong>{ connection.SupplierName.Get(i18n.Lang(lang)) }</strong>
+								if connection.SuspendedAt!=nil {
+									<span>{ i18n.T(lang,"supplierpay.ui.status.suspended") }</span>
+								} else {
+									<span>{ tr(lang,"supplierpay.ui.status."+string(connection.Status)) }</span>
+								}
+								if connection.ClientIDHint!="" {
+									<span class="text-sm">{ tr(lang,"supplierpay.admin.hint",connection.ClientIDHint) }</span>
+								}
+							</div>
+							if connection.PendingEffectiveAt!=nil {
+								<p class="text-sm">{ tr(lang,"supplierpay.admin.pending",connection.PendingEffectiveAt.Format("2006-01-02 15:04 MST")) }</p>
+							}
+						</div>
+						if connection.SuspendedAt!=nil {
+							<p class="text-sm">{ connection.SuspensionReason.Get(i18n.Lang(lang)) }</p>
+							<form method="POST" action={ templ.SafeURL(fmt.Sprintf("/admin/payments/stryve/connections/%d/unsuspend", connection.OrganizationID)) }><button type="submit" class="btn btn-secondary btn-sm">{ i18n.T(lang,"supplierpay.admin.unsuspend") }</button></form>
+						} else {
+							<form method="POST" action={ templ.SafeURL(fmt.Sprintf("/admin/payments/stryve/connections/%d/suspend", connection.OrganizationID)) } class="d-flex flex-wrap items-end gap-2">
+								<div class="stack-2xs"><label for={ fmt.Sprintf("reason-ar-%d", connection.OrganizationID) }>{ i18n.T(lang,"supplierpay.admin.reason_ar") }</label><input id={ fmt.Sprintf("reason-ar-%d", connection.OrganizationID) } name="reason_ar" required maxlength="500" class="form-input" dir="rtl"/></div>
+								<div class="stack-2xs"><label for={ fmt.Sprintf("reason-en-%d", connection.OrganizationID) }>{ i18n.T(lang,"supplierpay.admin.reason_en") }</label><input id={ fmt.Sprintf("reason-en-%d", connection.OrganizationID) } name="reason_en" required maxlength="500" class="form-input" dir="ltr"/></div>
+								<button type="submit" class="btn btn-secondary btn-sm">{ i18n.T(lang,"supplierpay.admin.suspend") }</button>
+							</form>
+						}
+						if connection.LastErrorCode!="" {
+							<span class="text-sm">{ i18n.T(lang,"supplierpay.admin.review") }</span>
+						}
+					</article>
+				}
+			</section>
+			@AdminStryveInvoices(data.Overview.Invoices, i18n.T(lang, "supplierpay.admin.invoices"), lang)
+			if data.NextLink!="" {
+				<a href={ templ.SafeURL(data.NextLink) } class="btn btn-secondary">{ i18n.T(lang,"supplierpay.admin.next") }</a>
+			}
+			@AdminStryveInvoices(data.Overview.Refunds, i18n.T(lang, "supplierpay.admin.refunds"), lang)
+			@AdminStryveInvoices(data.Overview.Failures, i18n.T(lang, "supplierpay.admin.failures"), lang)
+			<section class="glass-panel p-5 stack-sm">
+				<h2 class="text-lg font-bold m-0">{ i18n.T(lang,"supplierpay.admin.changes") }</h2>
+				if len(data.Overview.Changes)==0 {
+					<p class="text-secondary">{ i18n.T(lang,"supplierpay.admin.empty") }</p>
+				}
+				for _,change:=range data.Overview.Changes {
+					<div class="d-flex flex-wrap justify-between gap-3 text-sm"><strong>{ change.SupplierName.Get(i18n.Lang(lang)) }</strong><span>{ adminStryveChange(lang,change.Action) }</span><time datetime={ change.At.Format("2006-01-02T15:04:05Z07:00") }>{ change.At.Format("2006-01-02 15:04 MST") }</time></div>
+				}
+			</section>
+		</div>
+	}
+}
+
+templ AdminStryveInvoices(invoices []supplierpay.AdminInvoice, title, lang string) {
+	{{ tr := i18n.T }}
+	<section class="glass-panel p-5 stack-sm">
+		<h2 class="text-lg font-bold m-0">{ title }</h2>
+		if len(invoices)==0 {
+			<p class="text-secondary">{ i18n.T(lang,"supplierpay.admin.empty") }</p>
+		} else {
+			<div class="overflow-x-auto">
+				<table class="w-full text-sm">
+					<thead><tr><th>{ i18n.T(lang,"supplierpay.admin.order") }</th><th>{ i18n.T(lang,"supplierpay.admin.supplier") }</th><th>{ i18n.T(lang,"supplierpay.admin.buyer") }</th><th>{ i18n.T(lang,"supplierpay.admin.status") }</th><th>{ i18n.T(lang,"supplierpay.admin.amount") }</th><th>{ i18n.T(lang,"supplierpay.admin.actions") }</th></tr></thead>
+					<tbody>
+						for _,invoice:=range invoices {
+							<tr>
+								<td class="py-3"><div class="stack-2xs"><strong>{ invoice.OrderNumber }</strong><span>{ invoice.ShipmentNumber }</span><span dir="ltr">{ invoice.SupplierReference }</span></div></td>
+								<td>{ invoice.SupplierName.Get(i18n.Lang(lang)) }</td>
+								<td>{ invoice.BuyerName.Get(i18n.Lang(lang)) }</td>
+								<td>
+									<div class="stack-2xs">
+										<span>{ tr(lang,"supplierpay.status."+string(invoice.Status)) }</span>
+										if invoice.RefundStatus!="" {
+											<span>{ tr(lang,"supplierpay.refund."+invoice.RefundStatus) }</span>
+										}
+										if invoice.LastErrorCode!="" {
+											<span>{ i18n.T(lang,"supplierpay.admin.review") }</span>
+											if invoice.FailureAt!=nil {
+												<time>{ invoice.FailureAt.Format("2006-01-02 15:04 MST") }</time>
+											}
+										}
+										if invoice.PaidAt!=nil {
+											<time>{ invoice.PaidAt.Format("2006-01-02 15:04 MST") }</time>
+										}
+									</div>
+								</td>
+								<td class="tabular-nums">{ format.Money(invoice.Amount,lang) }</td>
+								<td>
+									if invoice.Status==supplierpay.StatusAwaitingPayment&&invoice.CancelRequestedAt==nil {
+										<form method="POST" action={ templ.SafeURL(fmt.Sprintf("/admin/payments/stryve/invoices/%d/check", invoice.ID)) }><button class="btn btn-secondary btn-sm" type="submit">{ i18n.T(lang,"supplierpay.buyer.check") }</button></form>
+									}
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+	</section>
+}

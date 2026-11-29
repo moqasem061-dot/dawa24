@@ -277,3 +277,11 @@ New or changed in this change set:
 - **Local:** `.env`. It is git-ignored and docker-ignored; keep it that way (`git check-ignore .env` must print `.env`).
 - **Never** in: the repository, test files, migrations, compose defaults, CI logs, chat messages or screenshots.
 - `.github/workflows/ci.yml` uses only throwaway values for its own ephemeral Postgres and Redis. Keep it that way; it needs no repository secrets.
+
+## Stryve supplier credential encryption and rotation
+
+Supplier secrets are AES-256-GCM ciphertexts in `supplierpay.credential_versions`, with AAD bound to organization, field and credential version. Configure `SECRETS_ENCRYPTION_KEYS` or `SECRETS_ENCRYPTION_KEYS_FILE` and `SECRETS_ACTIVE_KEY_ID` (see `.env.example`). Keep key files outside Git, readable only by the application/operator. `STRYVE_ENABLED` is the deployment gate; the separate audited runtime switch controls new payment choices. Only configured HTTPS pay hosts are allowed. No bank/account fields belong on integrated payment methods.
+
+Add the new encryption key to the ring and select it as active before running `cli secrets rotate --dry-run`, then `cli secrets rotate`. The command verifies every version and cached token, re-encrypts to the active key in one transaction and audits counts/key ID only; any unreadable ciphertext rolls back the write. It does not change provider credentials or their 24-hour replacement hold. Keep old encryption keys until no credential row AND no queued/retrying create job references them: durable create jobs carry encrypted return tokens under their original key. Drain/verify those jobs before removing an old key. Take a protected database/key backup before operational key retirement.
+
+Callback URLs and signatures are secrets. Logs redact callback and return paths and drop queries. Raw signals are neither logged nor stored; receipts retain safe outcomes for 90 days. Signed signals never establish payment; authoritative status checks remain mandatory, and amount mismatches require audited admin clearance. Callback token replacement is immediate; provider signing-key replacement retains the previous key for 24 hours. The optional callback route alone is CSRF-exempt and runs without session middleware. Public callback URLs are flashed once in server memory for two minutes; replacing a lost URL revokes the earlier one.

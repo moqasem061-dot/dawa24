@@ -50,8 +50,14 @@ func (r *Repository) CancelAPIOrder(ctx context.Context, request commerce.APICan
 				return err
 			}
 		}
+		if err := r.notifyOrderShipmentsChanged(txCtx, tx, commerce.ShipmentTransition{OrderID: order.ID, ActorUserID: request.UserID, Status: commerce.StatusCancelled}); err != nil {
+			return err
+		}
 		_, err = r.refundWalletDebits(txCtx, tx, order, nil, orderCancelKey(request.OrderID), request.UserID, request.Reason)
-		return err
+		if err != nil {
+			return err
+		}
+		return r.syncIntegratedPayment(txCtx, tx, order)
 	})
 }
 
@@ -66,14 +72,14 @@ func lockAPICancellationOrder(ctx context.Context, tx pgx.Tx, orderID int64) (*c
 	if err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `SELECT id, organization_id, status, subtotal, shipping_fee, total_amount, wallet_paid_amount, wallet_paid_at, wallet_refunded_amount FROM commerce.order_shipments WHERE order_id = $1 ORDER BY id FOR UPDATE`, orderID)
+	rows, err := tx.Query(ctx, `SELECT id, organization_id, status, subtotal, shipping_fee, total_amount, wallet_paid_amount, wallet_paid_at, wallet_refunded_amount, payment_method_override, manual_paid_at FROM commerce.order_shipments WHERE order_id = $1 ORDER BY id FOR UPDATE`, orderID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		shipment := &commerce.OrderShipment{}
-		if err := rows.Scan(&shipment.ID, &shipment.OrganizationID, &shipment.Status, &shipment.Subtotal, &shipment.ShippingFee, &shipment.TotalAmount, &shipment.WalletPaidAmount, &shipment.WalletPaidAt, &shipment.WalletRefundedAmount); err != nil {
+		if err := rows.Scan(&shipment.ID, &shipment.OrganizationID, &shipment.Status, &shipment.Subtotal, &shipment.ShippingFee, &shipment.TotalAmount, &shipment.WalletPaidAmount, &shipment.WalletPaidAt, &shipment.WalletRefundedAmount, &shipment.PaymentMethodOverride, &shipment.ManualPaidAt); err != nil {
 			return nil, err
 		}
 		order.Shipments = append(order.Shipments, shipment)
@@ -118,10 +124,16 @@ func (r *Repository) CancelAPIVendorShipment(ctx context.Context, request commer
 			return err
 		}
 		if remaining == 0 {
+			if err := r.notifyShipmentChanged(txCtx, tx, commerce.ShipmentTransition{OrderID: order.ID, ShipmentID: own.ID, ActorUserID: request.UserID, Status: commerce.StatusCancelled}); err != nil {
+				return err
+			}
 			if _, err := tx.Exec(txCtx, `UPDATE commerce.orders SET status='cancelled',updated_at=now() WHERE id=$1`, order.ID); err != nil {
 				return err
 			}
 			_, err = r.refundWalletDebits(txCtx, tx, order, nil, orderCancelKey(order.ID), request.UserID, request.Reason)
+			return err
+		}
+		if err := r.notifyShipmentChanged(txCtx, tx, commerce.ShipmentTransition{OrderID: order.ID, ShipmentID: own.ID, ActorUserID: request.UserID, Status: commerce.StatusCancelled}); err != nil {
 			return err
 		}
 		_, err = r.refundWalletDebits(txCtx, tx, order, &own.ID, shipmentCancelKey(order.ID, own.ID), request.UserID, request.Reason)

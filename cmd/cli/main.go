@@ -60,6 +60,7 @@ Usage:
   cli match-corpus-split Split cases family-disjointly into tuning and heldout
   cli migrate           Apply all pending migrations
   cli migrate-status    Show applied and pending migrations
+  cli secrets rotate [--dry-run] Re-encrypt supplier credentials with the active key
   cli seed              Seed default platform reference data
   cli create-admin [email] [pwd] Create or update platform super_admin account
   cli seed-users        Create development sign-in accounts (non-prod only)
@@ -135,6 +136,11 @@ func run() error {
 	}
 
 	switch cmd {
+	case "secrets":
+		if len(os.Args) < 3 || os.Args[2] != "rotate" {
+			return fmt.Errorf("usage: cli secrets rotate [--dry-run]")
+		}
+		return runSecretsRotate(ctx, db, cfg, os.Args[3:], os.Stdout)
 	case "migrate":
 		if err := db.Migrate(ctx, migrations, func(msg string, args ...any) {
 			log.Info(msg, args...)

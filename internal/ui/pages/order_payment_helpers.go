@@ -12,6 +12,8 @@ func FormatPaymentMethodName(method, lang string) string {
 	switch method {
 	case "cod", "cash", "cash_on_delivery":
 		return i18n.T(lang, "orders.payment_method.cod")
+	case "stryve":
+		return "Stryve"
 	case "wallet":
 		return i18n.T(lang, "orders.payment_method.wallet")
 	case "instapay":
@@ -42,9 +44,11 @@ func FormatPaymentMethodName(method, lang string) string {
 	}
 }
 
-// IsPrepaidPaymentMethod returns true if the method is not cash-on-delivery or cash.
-func IsPrepaidPaymentMethod(method string) bool {
-	return method != "cod" && method != "" && method != "cash" && method != "cash_on_delivery"
+// IsPaymentSettled requires recorded settlement, irrespective of the method.
+func IsPaymentSettled(status commerce.PaymentStatus) bool { return status == commerce.PaymentPaid }
+
+func isCashPaymentMethod(method string) bool {
+	return method == "cod" || method == "" || method == "cash" || method == "cash_on_delivery"
 }
 
 // FormatPaymentStatusLabel returns a localized status label for the order payment status.
@@ -69,15 +73,13 @@ func FormatPaymentStatusLabel(status commerce.PaymentStatus, method, lang string
 		if commerce.IsWalletPayment(method) {
 			return i18n.T(lang, "orders.payment_status.wallet_pending")
 		}
-		if !IsPrepaidPaymentMethod(method) {
+		if isCashPaymentMethod(method) {
 			if len(orderStatus) > 0 {
 				switch orderStatus[0] {
 				case commerce.StatusConfirmed, commerce.StatusProcessing, commerce.StatusShipped, commerce.StatusInTransit, commerce.StatusOutForDelivery:
 					return i18n.T(lang, "orders.payment_status.cod_confirmed")
 				case commerce.StatusPending:
 					return i18n.T(lang, "orders.payment_status.cod_pending")
-				case commerce.StatusDelivered, commerce.StatusCompleted:
-					return i18n.T(lang, "orders.payment_status.paid")
 				}
 			}
 			return i18n.T(lang, "orders.payment_status.cod_due")
@@ -103,13 +105,11 @@ func PaymentStatusBadgeClass(status commerce.PaymentStatus, method string, order
 		}
 		return "badge-sky"
 	default:
-		if !IsPrepaidPaymentMethod(method) {
+		if isCashPaymentMethod(method) {
 			if len(orderStatus) > 0 {
 				switch orderStatus[0] {
 				case commerce.StatusConfirmed, commerce.StatusProcessing, commerce.StatusShipped, commerce.StatusInTransit, commerce.StatusOutForDelivery:
 					return "badge-sky"
-				case commerce.StatusDelivered, commerce.StatusCompleted:
-					return "badge-emerald"
 				}
 			}
 			return "badge-amber"
@@ -135,13 +135,11 @@ func PaymentStatusTextClass(status commerce.PaymentStatus, method string, orderS
 		}
 		return "text-sky"
 	default:
-		if !IsPrepaidPaymentMethod(method) {
+		if isCashPaymentMethod(method) {
 			if len(orderStatus) > 0 {
 				switch orderStatus[0] {
 				case commerce.StatusConfirmed, commerce.StatusProcessing, commerce.StatusShipped, commerce.StatusInTransit, commerce.StatusOutForDelivery:
 					return "text-sky"
-				case commerce.StatusDelivered, commerce.StatusCompleted:
-					return "text-emerald"
 				}
 			}
 			return "text-amber"
@@ -151,14 +149,17 @@ func PaymentStatusTextClass(status commerce.PaymentStatus, method string, orderS
 }
 
 // FormatParcelPINInstruction returns the appropriate PIN instruction based on payment method and courier collection.
-func FormatParcelPINInstruction(vendorName, method string, kind commerce.CollectionKind, lang string) string {
+func FormatParcelPINInstruction(vendorName string, status commerce.PaymentStatus, kind commerce.CollectionKind, lang string) string {
 	switch kind {
 	case commerce.CollectShippingOnly:
 		return fmt.Sprintf(i18n.T(lang, "orders.parcel_pin_instruction_shipping_only"), vendorName)
 	case commerce.CollectNothing:
+		if !IsPaymentSettled(status) {
+			return fmt.Sprintf(i18n.T(lang, "orders.parcel_pin_instruction_electronic_pending"), vendorName)
+		}
 		return fmt.Sprintf(i18n.T(lang, "orders.parcel_pin_instruction_prepaid"), vendorName)
 	default:
-		if IsPrepaidPaymentMethod(method) {
+		if IsPaymentSettled(status) {
 			return fmt.Sprintf(i18n.T(lang, "orders.parcel_pin_instruction_prepaid"), vendorName)
 		}
 		return fmt.Sprintf(i18n.T(lang, "orders.parcel_pin_instruction"), vendorName)

@@ -7,6 +7,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
+	"github.com/moqasem061-dot/dawa24/internal/composition/supplierpayports"
 	"github.com/moqasem061-dot/dawa24/internal/modules/assistant"
 	"github.com/moqasem061-dot/dawa24/internal/modules/billing"
 	billingHttp "github.com/moqasem061-dot/dawa24/internal/modules/billing/http"
@@ -80,6 +81,7 @@ func mountModuleRoutes(
 
 	uiHandler := buildUIHandler(cfg, log, deps, db, idSvc, attachSvc, docsGate, tenantKeys, adminKeys, storageClient, ai, permissions)
 	uiHandler.SetERP(erpSvc)
+	uiHandler.SetSupplierPay(mountSupplierPay(supplierpayports.Deps{Config: cfg, Log: log, DB: db, Identity: idSvc, Resolver: permissions, Cache: deps.CacheHandle()}))
 	deps.erpDecide.bind(uiHandler.ErpDecideShipment)
 	deps.orders.bind(uiHandler.AnnounceOrderPlaced)
 	uiHandler.SetLimiter(httpx.NewLazyLimiter(func() *redis.Client {
@@ -106,6 +108,7 @@ func mountModuleRoutes(
 		httpx.SessionCookieName = cfg.Session.CookieName
 	}
 
+	uiHandler.RegisterStryveWebhookRoutes(r)
 	uiHandler.RegisterPublicRoutes(r)
 
 	isProd := cfg.Env.IsProd()
@@ -221,7 +224,7 @@ func mountAuthenticatedModules(
 	moduleAPI(func() { inventoryHttp.NewHandler(invSvc, log).RegisterRoutes(r) })
 
 	// 4. Commerce
-	commRepo := commercePostgres.NewRepository(db).WithWalletRefunder(billingPostgres.NewRepository(db)).WithWalletPayer(billingPostgres.NewRepository(db))
+	commRepo := commercePostgres.NewRepository(db).WithWalletRefunder(billingPostgres.NewRepository(db)).WithWalletPayer(billingPostgres.NewRepository(db)).WithShipmentAcceptedHook(supplierPayAcceptance(cfg, db, log)).WithShipmentChangedHook(supplierPayShipmentChanges(cfg, db, log)).WithIntegratedPaymentSync(supplierpayports.OrderPaymentSync(db))
 	commSvc := commerce.NewService(commRepo, log)
 	commSvc.SetRequiredDocsChecker(commerce.RequiredDocsChecker(docsGate))
 	commSvc.OnOrderPlaced(deps.orders.announce)
@@ -234,16 +237,17 @@ func mountAuthenticatedModules(
 		inventory.NewService(inventoryPostgres.NewRepository(db), log),
 	))
 	apiQuotes := &apiQuoteResolver{
-		catalog:  catSvc,
-		org:      org.NewService(orgPostgres.NewRepository(db), log),
-		promo:    promo.NewService(promoPostgres.NewRepository(db), log),
-		coverage: workflow.NewCoverageService(db),
+		stryveEligibility: supplierPayCheckoutEligibility(db),
+		catalog:           catSvc,
+		org:               org.NewService(orgPostgres.NewRepository(db), log),
+		promo:             promo.NewService(promoPostgres.NewRepository(db), log),
+		coverage:          workflow.NewCoverageService(db),
 	}
 	commSvc.SetAPIQuoteResolver(apiQuotes.quote)
 	moduleAPI(func() { commerceHttp.NewHandler(commSvc, log).RegisterRoutes(r) })
 
 	// 5. Billing & Entitlements
-	billRepo := billingPostgres.NewRepository(db)
+	billRepo := billingPostgres.NewRepository(db).WithShipmentSettlement(supplierpayports.ManualShipmentSettlement(db))
 	billSvc := billing.NewService(billRepo, log)
 	apiQuotes.apiBuyerChoices(billSvc, idSvc)
 	// The ERP purchase placer checks out through its own commerce service, wired

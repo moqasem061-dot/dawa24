@@ -13,7 +13,11 @@ func (p *PlatformPaymentMethod) ScopeFieldsToProvider() {
 		return
 	}
 	keepBank, keepInstaPay, keepPhone := false, false, false
-	switch p.ProviderType {
+	provider := p.ProviderType
+	if p.Integrated() {
+		provider = ""
+	}
+	switch provider {
 	case "bank":
 		keepBank = true
 	case "instapay":

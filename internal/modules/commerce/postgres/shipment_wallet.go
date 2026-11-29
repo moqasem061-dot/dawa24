@@ -28,14 +28,14 @@ func (r *Repository) chargeShipment(
 	shipment *commerce.OrderShipment,
 	walletUserID, actorUserID int64,
 ) error {
-	if !commerce.IsWalletPayment(order.PaymentMethod) || shipment.WalletPaidAt != nil {
+	if !commerce.IsWalletPayment(shipment.EffectivePaymentMethod(order.PaymentMethod)) || shipment.WalletPaidAt != nil {
 		return nil
 	}
 	var paymentStatus string
 	if err := tx.QueryRow(ctx, `SELECT payment_status FROM commerce.orders WHERE id = $1;`, order.ID).Scan(&paymentStatus); err != nil {
 		return err
 	}
-	if paymentStatus == string(commerce.PaymentPaid) {
+	if commerce.IsWalletPayment(order.PaymentMethod) && paymentStatus == string(commerce.PaymentPaid) {
 		return nil
 	}
 	goods, err := shipment.WalletGoodsAmount()
@@ -102,7 +102,7 @@ func settleWalletPayment(ctx context.Context, tx pgx.Tx, orderID int64) error {
 	default:
 		status = commerce.PaymentPartiallyPaid
 	}
-	_, err := tx.Exec(ctx, `UPDATE commerce.orders SET payment_status = $2, updated_at = now() WHERE id = $1;`, orderID, string(status))
+	_, err := tx.Exec(ctx, `UPDATE commerce.orders SET payment_status = $2, updated_at = now() WHERE id = $1 AND payment_method <> 'stryve';`, orderID, string(status))
 	return err
 }
 

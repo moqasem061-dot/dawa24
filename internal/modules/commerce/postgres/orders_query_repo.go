@@ -63,7 +63,7 @@ func hydrateOrderDetails(txCtx context.Context, tx pgx.Tx, o *commerce.Order) er
 		       s.delivery_notes, s.collected_amount_minor, s.delivered_by_courier_at,
 		       s.shipped_at, s.delivered_at, s.created_at, s.updated_at,
 		       COALESCE(org.name, '{"ar":"مورد معتمد","en":"Approved Supplier"}'::jsonb) AS vendor_name,
-		       s.delivery_pin_required
+		       s.delivery_pin_required,s.payment_method_override,s.manual_paid_at,s.wallet_paid_amount,s.wallet_paid_at,s.wallet_refunded_amount
 		FROM commerce.order_shipments s
 		LEFT JOIN org.organizations org ON org.id = s.organization_id
 		WHERE s.order_id = $1
@@ -84,6 +84,7 @@ func hydrateOrderDetails(txCtx context.Context, tx pgx.Tx, o *commerce.Order) er
 				&s.DeliveryNotes, &s.CollectedAmountMinor, &s.DeliveredByCourierAt,
 				&s.ShippedAt, &s.DeliveredAt, &s.CreatedAt, &s.UpdatedAt,
 				&s.VendorName, &s.DeliveryPINRequired,
+				&s.PaymentMethodOverride, &s.ManualPaidAt, &s.WalletPaidAmount, &s.WalletPaidAt, &s.WalletRefundedAmount,
 			); err == nil {
 				s.Status = commerce.OrderStatus(statusStr)
 				s.OrderNumber = o.OrderNumber
@@ -92,7 +93,7 @@ func hydrateOrderDetails(txCtx context.Context, tx pgx.Tx, o *commerce.Order) er
 				s.CustomerBranchAddress = o.CustomerBranchAddress
 				s.CustomerBranchPhone = o.CustomerBranchPhone
 				s.CustomerManagerName = o.CustomerManagerName
-				s.PaymentMethod = o.PaymentMethod
+				s.PaymentMethod = s.EffectivePaymentMethod(o.PaymentMethod)
 				s.PaymentStatus = o.PaymentStatus
 				s.Notes = o.Notes
 				s.IsNegotiation = o.IsNegotiation
@@ -312,6 +313,9 @@ func (r *Repository) UpdateOrderStatus(
 			})
 		}
 
+		if err := r.notifyOrderShipmentsChanged(txCtx, tx, commerce.ShipmentTransition{OrderID: orderID, ActorUserID: actorID, Status: toStatus}); err != nil {
+			return err
+		}
 		switch toStatus {
 		case commerce.StatusCancelled:
 			_, err = r.refundWalletDebits(txCtx, tx, locked, nil, orderCancelKey(orderID), actorID, history.Notes)

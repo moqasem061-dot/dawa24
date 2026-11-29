@@ -69,6 +69,18 @@ func (r *Repository) RecordInvoicePayment(ctx context.Context, req billing.Recor
 			return apperr.Forbidden("payment.forbidden", "غير مصرح لك بتسجيل دفعة على هذه الفاتورة")
 		}
 
+		var parentMethod string
+		var parentBuyer int64
+		if orderID != nil {
+			if err := tx.QueryRow(txCtx, `SELECT payment_method,COALESCE(organization_id,0) FROM commerce.orders WHERE id=$1 FOR UPDATE`, *orderID).Scan(&parentMethod, &parentBuyer); err != nil {
+				return err
+			}
+		}
+		// Serialize receipts after the parent lock, matching shipment payment changes.
+		if err := tx.QueryRow(txCtx, `SELECT total_amount,status FROM billing.invoices WHERE id=$1 FOR UPDATE`, invID).Scan(&invTotal, &invStatus); err != nil {
+			return err
+		}
+
 		// 2. Generate transaction ID if empty
 		txID := req.ReferenceNumber
 		if txID == "" {
@@ -156,6 +168,16 @@ func (r *Repository) RecordInvoicePayment(ctx context.Context, req billing.Recor
 			return fmt.Errorf("calculate total paid: %w", err)
 		}
 
+		if parentMethod == "stryve" && custOrgID != nil && *custOrgID == parentBuyer && r.shipmentSettlement != nil {
+			var invoicePaid money.Amount
+			if err := tx.QueryRow(txCtx, `SELECT COALESCE(SUM(amount),0) FROM billing.payments WHERE invoice_id=$1 AND status IN ('paid','completed')`, invID).Scan(&invoicePaid); err != nil {
+				return err
+			}
+			if err := r.shipmentSettlement(txCtx, tx, ShipmentSettlement{OrderID: *orderID, IssuerOrgID: orgID, BuyerOrgID: parentBuyer, ActorUserID: req.UserID, InvoiceTotal: invTotal, Paid: invoicePaid}); err != nil {
+				return err
+			}
+		}
+
 		// 5. Update invoice status
 		newStatus := "partially_paid"
 		if totalPaid.Minor() >= invTotal.Minor() {
@@ -186,7 +208,7 @@ func (r *Repository) RecordInvoicePayment(ctx context.Context, req billing.Recor
 			if _, errExec := tx.Exec(txCtx, `
 				UPDATE commerce.orders
 				SET payment_status = $1, updated_at = now()
-				WHERE id = $2 AND LOWER(payment_method) <> 'wallet';
+				WHERE id = $2 AND LOWER(payment_method) NOT IN ('wallet','stryve');
 			`, orderPaymentStatus, *orderID); errExec != nil {
 				return fmt.Errorf("sync order payment status: %w", errExec)
 			}

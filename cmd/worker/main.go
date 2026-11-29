@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/moqasem061-dot/dawa24/internal/composition/supplierpayports"
 	"github.com/redis/go-redis/v9"
 	"github.com/riverqueue/river"
 
@@ -40,7 +41,9 @@ import (
 	"github.com/moqasem061-dot/dawa24/internal/platform/progress"
 	"github.com/moqasem061-dot/dawa24/internal/platform/queue"
 	"github.com/moqasem061-dot/dawa24/internal/platform/safe"
+	"github.com/moqasem061-dot/dawa24/internal/platform/secretbox"
 	"github.com/moqasem061-dot/dawa24/internal/platform/storage"
+	"github.com/moqasem061-dot/dawa24/internal/platform/stryvegate"
 	_ "github.com/moqasem061-dot/dawa24/internal/shared/timeutil"
 )
 
@@ -167,6 +170,22 @@ func run() error {
 		periodicJobs = append(periodicJobs, erpPeriodics...)
 		log.Info("erp workers registered", "workers", added)
 	}
+
+	// Stryve supplier payments (specs/003) run only when the deployment switch
+	// is on, like the ERP workers: a disabled deployment registers no job.
+	stryvegate.SetDeployment(cfg.Stryve.Enabled)
+	for _, w := range cfg.Secrets.Warnings {
+		log.Warn(w)
+	}
+	if cfg.Stryve.Enabled {
+		added, spPeriodics, err := registerSupplierPayWorkers(workers, supplierpayports.Deps{Config: cfg, DB: db, Log: log, Cache: progressCache})
+		if err != nil {
+			return err
+		}
+		periodicJobs = append(periodicJobs, spPeriodics...)
+		log.Info("supplierpay workers registered", "workers", added)
+	}
+	secretbox.ClearEnv()
 
 	queueClient, err := queue.New(db, workers, cfg.Worker, log, periodicJobs...)
 	if err != nil {

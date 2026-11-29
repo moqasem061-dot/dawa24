@@ -542,8 +542,8 @@ footer{padding:26px 40px;color:var(--muted);font-size:13px}
 <script>
 const COPY_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
 const CHECK_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
-const ORDER_SALES={orderId:21845,status:"PENDING",total:1264.25,pharmacyId:1,pharmacyName:"Direct",pharmacyCode:263,pharmacyNumber:"01008042755",pharmacyCity:"Fayoum",pharmacyAddress:"الفيوم",items:[{code:100001,name:"سبيركودا 20 قرص",qty:1,price:"#265.00",discount:"#21.00"},{code:100005,name:"بروفن اى كونتور 30 مل",qty:3,price:"#385.00",discount:"#22.00"},{code:27220,name:"تشيكس جروي شراب للاطفال",qty:1,price:"#220.00",discount:"#30.00"}]};
-const ORDER_PURCHASE={orderId:21846,status:"CONFIRMED",total:209.35,pharmacyId:7,pharmacyName:"صيدلية الشفاء",pharmacyCode:null,pharmacyNumber:"01008042755",pharmacyCity:"Fayoum",pharmacyAddress:"الفيوم",items:[{code:100001,name:"سبيركودا 20 قرص",qty:1,price:"#265.00",discount:"#21.00"}]};
+const ORDER_SALES={orderId:21845,status:"PENDING",total:1264.25,pharmacyId:1,pharmacyName:"Direct",pharmacyCode:263,pharmacyNumber:"01008042755",pharmacyCity:"Fayoum",pharmacyAddress:"الفيوم",items:[{code:100001,name:"سبيركودا 20 قرص",qty:1,price:"#265.00",discount:"#21.00"},{code:100005,name:"بروفن اى كونتور 30 مل",qty:3,price:"#385.00",discount:"#22.00"},{code:27220,name:"تشيكس جروي شراب للاطفال",qty:1,price:"#220.00",discount:"#30.00"}],payment:null};
+const ORDER_PURCHASE={orderId:21846,status:"CONFIRMED",total:209.35,pharmacyId:7,pharmacyName:"صيدلية الشفاء",pharmacyCode:null,pharmacyNumber:"01008042755",pharmacyCity:"Fayoum",pharmacyAddress:"الفيوم",items:[{code:100001,name:"سبيركودا 20 قرص",qty:1,price:"#265.00",discount:"#21.00"}],payment:null};
 
 const ORDER_FIELDS=[
   ["orderId","integer | string",true,"The order number. Send it back as <code>orderNumber</code> on reads, acknowledgements and decisions."],
@@ -559,7 +559,13 @@ const ORDER_FIELDS=[
   ["items[].name","string",true,"Arabic name, else English."],
   ["items[].qty","integer",true,"Quantity ordered."],
   ["items[].price","number",true,"Unit price <strong>before</strong> discount (the public price when there is one)."],
-  ["items[].discount","number",true,"Discount percentage between <code>price</code> and the unit price paid."]
+  ["items[].discount","number",true,"Discount percentage between <code>price</code> and the unit price paid."],
+  ["payment","object | null",true,"Stryve payment, appended last; null for another method. Sales describes one shipment; purchase aggregates its Stryve shipments. دفع Stryve؛ حقل أخير وقيمته null للطرق الأخرى، ويجمع شحنات Stryve في أوامر الشراء."],
+  ["payment.status","string",true,"not_open, needs_connection, preparing, awaiting_payment, paid, cancelled, refund_due, refunded. Purchase aggregates can also be partially_paid or partially_refunded. حالة الدفع؛ الإرجاع أو الإشعار وحده لا يثبت السداد."],
+  ["payment.amount","string",true,"Exact decimal with two places, e.g. 1234.55; purchase amount is the sum of its listed shipment amounts. مبلغ دقيق بمنزلتين عشريتين، ومبلغ الشراء مجموع الشحنات المدرجة."],
+  ["payment.invoiceRef / paidAt","string | null",true,"Invoice reference (null before opening and for an aggregate), and paid timestamp (null until paid). مرجع الفاتورة وتاريخ السداد، أو null."],
+  ["payment.refund","object | null",true,"{amount: decimal string, status: due | refunded | disputed}, or null. بيانات الاسترداد أو null."],
+  ["payment.shipments[]","array",false,"Purchase only: individual payment fields plus shipmentNumber for each Stryve shipment, ordered by shipment id. Alternative-method shipments are excluded. Never includes a Stryve mobile, payment redirect or return token. لأوامر الشراء: دفعة كل شحنة ورقمها؛ لا تتضمن رقم حساب المشتري أو رابط الدفع أو رمز العودة."]
 ];
 
 const ORDER_LIST_PARAMS=[

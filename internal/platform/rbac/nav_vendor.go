@@ -175,6 +175,12 @@ func vendorNav() []NavSection {
 				{Key: "wallet", Href: "/vendor/wallet", Icon: "wallet",
 					NameAr: "المحفظة والرصيد", NameEn: "Wallet",
 					Perm: "vendor.wallet.view"},
+				// Where the supplier is paid. NavSuppressions hides it on a
+				// deployment without STRYVE_ENABLED, and NavSuppressedFunc while
+				// an admin has the runtime switch off.
+				{Key: "payment_integration", Href: "/vendor/settings/payments/stryve", Icon: "credit-card",
+					NameAr: "حساب الدفع (Stryve)", NameEn: "Payment account (Stryve)",
+					Perm: "vendor.payment_integration.manage"},
 			},
 		},
 		vendorDeliveryNav(),

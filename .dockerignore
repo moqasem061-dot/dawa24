@@ -11,6 +11,12 @@
 .idea
 .vscode
 .DS_Store
+Thumbs.db
+*.tmp
+*.swp
+node_modules
+vendor
+coverage
 .system_generated
 
 # Compiled binaries and local builds

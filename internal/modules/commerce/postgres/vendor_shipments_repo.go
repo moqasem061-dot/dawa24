@@ -131,6 +131,9 @@ func (r *Repository) RejectNegotiation(ctx context.Context, orderID, vendorOrgID
 		if err := cancelOwnNegotiationPart(txCtx, tx, orderID, vendorOrgID); err != nil {
 			return err
 		}
+		if err := r.notifyOrderShipmentsChanged(txCtx, tx, commerce.ShipmentTransition{OrderID: orderID, ActorUserID: actorID, Status: commerce.StatusCancelled}); err != nil {
+			return err
+		}
 		var live int
 		if err := tx.QueryRow(txCtx, `
 			SELECT count(*) FROM commerce.order_shipments

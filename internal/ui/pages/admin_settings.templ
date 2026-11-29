@@ -422,10 +422,10 @@ templ AdminSettings(values AdminSettingsValues, lang, dir string) {
 			<!-- ========================================== -->
 			<!-- TAB 4: Payment Methods & Gateways          -->
 			<!-- ========================================== -->
-			@adminSettingsPaymentTab(values.PlatformPaymentMethods)
+			@adminSettingsPaymentTab(values.PlatformPaymentMethods, lang)
 
 			<!-- Dialog for Adding/Editing Payment Method -->
-			@adminSettingsPaymentModal()
+			@adminSettingsPaymentModal(lang)
 
 		</div>
 	}

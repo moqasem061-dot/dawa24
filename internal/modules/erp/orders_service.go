@@ -90,6 +90,9 @@ func (s *Service) ListSales(ctx context.Context, p Principal, f OrderFilter) (Sa
 		page.Rows = rows[:f.Limit]
 		page.NextAfter = page.Rows[f.Limit-1].ShipmentID
 	}
+	if err := s.attachSalesPayments(ctx, p.OrganizationID, page.Rows); err != nil {
+		return SalesPage{}, err
+	}
 	return page, nil
 }
 
@@ -109,7 +112,11 @@ func (s *Service) GetSales(ctx context.Context, p Principal, orderNumber string)
 	if err != nil {
 		return SalesRow{}, NewError("ERP_INTERNAL", 500, nil)
 	}
-	return row, nil
+	rows := []SalesRow{row}
+	if err := s.attachSalesPayments(ctx, p.OrganizationID, rows); err != nil {
+		return SalesRow{}, err
+	}
+	return rows[0], nil
 }
 
 // ListPurchase returns the buyer's own orders, each with its supplier shipments.
@@ -176,7 +183,7 @@ func (s *Service) attachPurchaseShipments(ctx context.Context, buyerOrgID int64,
 	for i := range rows {
 		rows[i].Shipments = byOrder[rows[i].OrderID]
 	}
-	return nil
+	return s.attachPurchasePayments(ctx, buyerOrgID, rows)
 }
 
 // Ack records that the ERP imported orders. direction is "sales" (the supplier

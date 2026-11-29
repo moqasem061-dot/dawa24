@@ -17,7 +17,7 @@ import (
 // any integration of the buyer organization).
 const purchaseHeaderInner = `
 SELECT o.id, o.order_number, o.status,
-       CASE WHEN i.acked_status IS NULL AND o.status IN ('cancelled','rejected','failed','returned','refunded') THEN 'closed' WHEN i.acked_status IS NULL THEN 'new' WHEN i.acked_status = o.status THEN 'imported' ELSE 'changed' END AS import_state,
+       CASE WHEN i.acked_status IS NULL AND o.status IN ('cancelled','rejected','failed','returned','refunded') THEN 'closed' WHEN i.acked_status IS NULL THEN 'new' WHEN i.acked_status = o.status AND (i.payment_changed_at IS NULL OR i.payment_changed_at <= i.acked_at) THEN 'imported' ELSE 'changed' END AS import_state,
        COALESCE(r.external_reference, ''), COALESCE(i.erp_reference, ''), i.acked_at,
        o.created_at, o.updated_at, o.total_amount,
        COALESCE(buyer.name, '{}'::jsonb),
@@ -29,7 +29,7 @@ LEFT JOIN org.organizations buyer ON buyer.id = o.organization_id
 LEFT JOIN org.branches br ON br.id = o.branch_id AND br.organization_id = o.organization_id
 LEFT JOIN platform_admin.cities ci ON ci.id = br.city_id
 LEFT JOIN LATERAL (
-    SELECT x.erp_reference, x.acked_status, x.acked_at
+    SELECT x.erp_reference, x.acked_status, x.acked_at, x.payment_changed_at
     FROM erp.order_imports x
     WHERE x.organization_id = o.organization_id AND x.direction = 'purchase' AND x.order_id = o.id
       AND ($2 = 0 OR x.integration_id = $2)

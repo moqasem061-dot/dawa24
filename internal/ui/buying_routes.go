@@ -28,6 +28,7 @@ import (
 // Ordering wizard's own links point at them. What decides who may open them is
 // the gate below, and nothing else.
 func (h *UIHandler) registerBuyingRoutes(r chi.Router) {
+	h.registerCustomerStryveRoutes(r)
 	h.registerBuyingCatalogRoutes(r)
 	h.registerBuyingCartRoutes(r)
 	h.registerBuyingOrderRoutes(r)

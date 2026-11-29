@@ -55,6 +55,7 @@ func loadCatalogDefaults(e *engine) {
 	loadCatalogMatchingKeys(e)
 	loadMatchReviewKeys(e)
 	loadErpKeys(e)
+	loadSupplierPayKeys(e)
 	loadMarketBoardKeys(e)
 }
 

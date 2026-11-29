@@ -25,6 +25,7 @@ type Ports struct {
 	Decider       OrderDecider
 	Placer        PurchasePlacer
 	SmartOrders   SmartOrderDrafter
+	Payments      PaymentReader
 }
 
 // OrderDecider confirms or rejects one supplier shipment through the website's

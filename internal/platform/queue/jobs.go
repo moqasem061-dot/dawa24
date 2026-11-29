@@ -204,3 +204,23 @@ func (ERPCleanupArgs) Kind() string { return "erp.cleanup" }
 func (ERPCleanupArgs) InsertOpts() river.InsertOpts {
 	return river.InsertOpts{Queue: "maintenance", MaxAttempts: 1}
 }
+
+// SupplierPayPromotePendingArgs runs the Stryve promote-pending job: every
+// minute it applies the replacement credentials whose 24 hour hold has ended
+// (specs/003 research R16). One attempt is enough; the next minute runs it again.
+type SupplierPayPromotePendingArgs struct{}
+
+func (SupplierPayPromotePendingArgs) Kind() string { return "supplierpay.promote_pending" }
+func (SupplierPayPromotePendingArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{Queue: "maintenance", MaxAttempts: 1}
+}
+
+// SupplierPayPurgeCredentialsArgs runs the Stryve purge job: it destroys
+// retired credential versions, and the credentials of disconnected
+// connections, once no unpaid invoice still needs them.
+type SupplierPayPurgeCredentialsArgs struct{}
+
+func (SupplierPayPurgeCredentialsArgs) Kind() string { return "supplierpay.purge_credentials" }
+func (SupplierPayPurgeCredentialsArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{Queue: "maintenance", MaxAttempts: 1}
+}

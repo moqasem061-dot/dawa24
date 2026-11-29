@@ -5,6 +5,9 @@ Read this before changing anything. It is short on purpose.
 > **Continuing this project?** Read this file, then `docs/modules/<name>.md` for
 > the module you are touching, then `docs/adr/decisions.md` before proposing an
 > architectural alternative.
+>
+> **Feature in progress:** Stryve supplier payments — start with
+> `specs/003-stryve-supplier-payments/HANDOFF.md` (state, next task, environment).
 
 ## What this is
 

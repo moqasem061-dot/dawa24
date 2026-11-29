@@ -22,16 +22,17 @@ var feedNumberPattern = regexp.MustCompile(`^(0|[1-9][0-9]{0,17})$`)
 
 // feedOrder is one entry of the feed. Field order is the wire order.
 type feedOrder struct {
-	OrderID         json.RawMessage `json:"orderId"`
-	Status          string          `json:"status"`
-	Total           json.RawMessage `json:"total"`
-	PharmacyID      int64           `json:"pharmacyId"`
-	PharmacyName    string          `json:"pharmacyName"`
-	PharmacyCode    json.RawMessage `json:"pharmacyCode"`
-	PharmacyNumber  string          `json:"pharmacyNumber"`
-	PharmacyCity    string          `json:"pharmacyCity"`
-	PharmacyAddress string          `json:"pharmacyAddress"`
-	Items           []feedItem      `json:"items"`
+	OrderID         json.RawMessage   `json:"orderId"`
+	Status          string            `json:"status"`
+	Total           json.RawMessage   `json:"total"`
+	PharmacyID      int64             `json:"pharmacyId"`
+	PharmacyName    string            `json:"pharmacyName"`
+	PharmacyCode    json.RawMessage   `json:"pharmacyCode"`
+	PharmacyNumber  string            `json:"pharmacyNumber"`
+	PharmacyCity    string            `json:"pharmacyCity"`
+	PharmacyAddress string            `json:"pharmacyAddress"`
+	Items           []feedItem        `json:"items"`
+	Payment         *erp.OrderPayment `json:"payment"`
 }
 
 // feedItem is one line of an entry. Price is the public (list) unit price
@@ -119,6 +120,7 @@ func feedSalesOrder(row erp.SalesRow) feedOrder {
 		PharmacyCity:    row.Customer.Ordering.City,
 		PharmacyAddress: row.Customer.Ordering.Address,
 		Items:           items,
+		Payment:         row.Payment,
 	}
 }
 
@@ -146,6 +148,7 @@ func feedPurchaseOrder(row erp.PurchaseRow, buyerOrgID int64) feedOrder {
 		PharmacyCity:    row.Ordering.City,
 		PharmacyAddress: row.Ordering.Address,
 		Items:           items,
+		Payment:         row.Payment,
 	}
 }
 

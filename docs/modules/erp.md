@@ -241,3 +241,9 @@ Permissions are unchanged; the switch is independent of them. Keys, integrations
 ## Sync details list every product (2026-11-24)
 
 `GET /products/sync/{syncId}` now has a `results` block (`linked`, `needsReview`, `failed`: the first 100 rows of each, plus `count`, `more` and `next`), and each item row (also from `/items`) carries `linked`, `dawa24VariantId` and `productName` ({ar,en} or null). `/items?state=linked` returns created, updated and unchanged together; an unknown `state` is `422 ERP_VALIDATION` (`fields: ["state"]`). Documented in `openapi.yaml`, `docs/erp-api/index.html` and the Postman collection (regenerated with `docs/erp-api/oas2postman.py`).
+
+## Stryve payment changes (2026-11-29)
+
+Migration270 adds `order_imports.payment_changed_at`. Supplierpay calls a composition adapter inside its status-transition transaction; the ERP repository marks only the matching supplier sales shipment and buyer purchase order. The existing feed state expression compares the marker with the acknowledgement time, so a payment-only change appears under `state=changed` until acknowledged again. A real Postgres test covers both directions. The additive payment response object is pending an owner decision on multi-supplier purchase orders; no new wire shape is enabled yet.
+
+The owner resolved the purchase response shape: `payment` aggregates only the order's effective Stryve shipments and includes a `shipments` array with their individual payment snapshots. Sales retain the single payment shape. Decimal payment amounts are strings; no buyer Stryve mobile/link/token is selected. The field is appended after items, and is null for other methods. A batch reader is wired through composition; other tenant IDs produce no rows. OpenAPI (including the pre-existing smart-orders route), documentation and generated Postman replies are synchronized and contract-tested.

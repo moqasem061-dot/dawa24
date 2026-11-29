@@ -45,7 +45,7 @@ func (r *Repository) refundWalletDebits(
 	actorUserID int64,
 	reason string,
 ) (money.Amount, error) {
-	if !commerce.IsWalletPayment(order.PaymentMethod) {
+	if !commerce.IsWalletPayment(order.PaymentMethod) && !hasShipmentCharges(order) {
 		return money.Zero, nil
 	}
 	if r.refunder == nil {
@@ -76,7 +76,7 @@ func (r *Repository) refundWalletDebits(
 	if err := settleWalletPayment(ctx, tx, order.ID); err != nil {
 		return money.Zero, err
 	}
-	return credited, nil
+	return credited, r.syncIntegratedPayment(ctx,tx,order)
 }
 
 // refundLegacyDebit refunds a wallet order that was debited before per-shipment

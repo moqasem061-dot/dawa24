@@ -58,11 +58,17 @@ func (r *Repository) completeDelivery(
 	override *deliveryOverride,
 ) (*commerce.OrderShipment, error) {
 	err := r.db.InTx(database.AsSystem(ctx), func(txCtx context.Context, tx pgx.Tx) error {
+		var parentID, parentBuyer int64
+		var parentMethod string
+		if err := tx.QueryRow(txCtx, `SELECT o.id,COALESCE(o.organization_id,0),o.payment_method FROM commerce.orders o
+          JOIN commerce.order_shipments s ON s.order_id=o.id WHERE s.id=$1 FOR UPDATE OF o`, shipmentID).Scan(&parentID, &parentBuyer, &parentMethod); err != nil {
+			return err
+		}
 		// 1. Lock shipment row for update and read payment method
 		query := `
 			SELECT s.id, s.order_id, s.organization_id, s.status, s.delivery_code, s.delivery_attempts,
 			       s.delivery_locked_until, s.total_amount, s.shipping_fee,
-			       COALESCE(ord.payment_method, 'cod'), COALESCE(ord.payment_status, 'unpaid'),
+			       COALESCE(s.payment_method_override,ord.payment_method, 'cod'), CASE WHEN s.payment_method_override IS NOT NULL THEN 'unpaid' ELSE COALESCE(ord.payment_status, 'unpaid') END,
 			       s.delivery_pin_required
 			FROM commerce.order_shipments s
 			JOIN commerce.orders ord ON ord.id = s.order_id
@@ -260,7 +266,7 @@ func (r *Repository) completeDelivery(
 			if _, errExec := tx.Exec(txCtx, `
 				UPDATE commerce.orders
 				SET status = 'delivered',
-				    payment_status = $2,
+				    payment_status = CASE WHEN payment_method='stryve' THEN payment_status ELSE $2 END,
 				    delivered_at = now(),
 				    updated_at = now()
 				WHERE id = $1;
@@ -269,6 +275,9 @@ func (r *Repository) completeDelivery(
 			}
 		}
 
+		if parentMethod == "stryve" && r.integratedPayment != nil {
+			return r.integratedPayment(txCtx, tx, parentID, parentBuyer)
+		}
 		return nil
 	})
 

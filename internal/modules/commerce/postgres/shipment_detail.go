@@ -30,7 +30,7 @@ const shipmentDetailSelect = `
 	       s.courier_user_id, s.courier_assigned_at, s.courier_assigned_by,
 	       s.shipped_at, s.delivered_at, s.created_at, s.updated_at,
 	       COALESCE(ord.order_number, ''),
-	       COALESCE(ord.payment_method, 'cod'),
+	       COALESCE(s.payment_method_override,ord.payment_method, 'cod'),
 	       COALESCE(ord.payment_status, 'unpaid'),
 	       COALESCE(ord.notes, ''),
 	       COALESCE(ord.is_negotiation, false),

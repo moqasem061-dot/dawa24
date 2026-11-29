@@ -34,27 +34,6 @@ func TestFormatPaymentMethodName(t *testing.T) {
 	}
 }
 
-func TestIsPrepaidPaymentMethod(t *testing.T) {
-	if IsPrepaidPaymentMethod("cod") {
-		t.Error("expected cod to not be prepaid")
-	}
-	if IsPrepaidPaymentMethod("") {
-		t.Error("expected empty to not be prepaid")
-	}
-	if IsPrepaidPaymentMethod("cash") {
-		t.Error("expected cash to not be prepaid")
-	}
-	if !IsPrepaidPaymentMethod("instapay") {
-		t.Error("expected instapay to be prepaid")
-	}
-	if !IsPrepaidPaymentMethod("wallet") {
-		t.Error("expected wallet to be prepaid")
-	}
-	if !IsPrepaidPaymentMethod("card") {
-		t.Error("expected card to be prepaid")
-	}
-}
-
 func TestFormatPaymentStatusLabel(t *testing.T) {
 	// Paid
 	if got := FormatPaymentStatusLabel(commerce.PaymentPaid, "instapay", "ar"); got != "مدفوع بالكامل" {
@@ -94,7 +73,7 @@ func TestFormatParcelPINInstruction(t *testing.T) {
 	vendor := "شركة الأمل للتوزيع"
 
 	// 1. Prepaid (CollectNothing)
-	prepaidInst := FormatParcelPINInstruction(vendor, "instapay", commerce.CollectNothing, "ar")
+	prepaidInst := FormatParcelPINInstruction(vendor, commerce.PaymentPaid, commerce.CollectNothing, "ar")
 	if !strings.Contains(prepaidInst, "تم السداد إلكترونياً ولا يُطلب منك أي مبالغ نقدية") {
 		t.Errorf("prepaid instruction should indicate no cash required, got %q", prepaidInst)
 	}
@@ -103,13 +82,13 @@ func TestFormatParcelPINInstruction(t *testing.T) {
 	}
 
 	// 2. COD (CollectFull)
-	codInst := FormatParcelPINInstruction(vendor, "cod", commerce.CollectFull, "ar")
+	codInst := FormatParcelPINInstruction(vendor, commerce.PaymentUnpaid, commerce.CollectFull, "ar")
 	if !strings.Contains(codInst, "وسداد القيمة") {
 		t.Errorf("COD instruction should mention paying the amount, got %q", codInst)
 	}
 
 	// 3. Shipping only (CollectShippingOnly)
-	shipInst := FormatParcelPINInstruction(vendor, "wallet", commerce.CollectShippingOnly, "ar")
+	shipInst := FormatParcelPINInstruction(vendor, commerce.PaymentPaid, commerce.CollectShippingOnly, "ar")
 	if !strings.Contains(shipInst, "وسداد مصاريف الشحن فقط") {
 		t.Errorf("shipping-only instruction should mention shipping only, got %q", shipInst)
 	}

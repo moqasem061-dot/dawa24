@@ -17,6 +17,7 @@ templ VendorOrderDetail(data VendorOrderDetailData) {
 	}}
 	@layouts.VendorShell(fmt.Sprintf("أمر توريد #%s", sh.ShipmentNumber), "supply_orders", lang, dir) {
 		<div class="page-container pb-12">
+			@VendorStryvePayment(sh.ID,lang)
 			<!-- Notice Feedback Banner -->
 			if data.NoticeMsg != "" {
 				<div

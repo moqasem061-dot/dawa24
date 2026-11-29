@@ -160,6 +160,13 @@ func vendorCommercePerms() []Permission {
 
 		vendorPage("vendor.wallet.view", g, "wallet", "المحفظة والرصيد", "Wallet"),
 		vendorAct("vendor.wallet.manage", g, "الإيداع والسحب ووسائل الدفع", "Deposit, withdraw and payment methods", "vendor.wallet.view"),
+
+		// Where the supplier is paid. Connecting, replacing and disconnecting
+		// the Stryve account decides where every buyer's money goes, so it is a
+		// grant of its own, held by the owner by default and never by a starter
+		// role (specs/003 research R16).
+		vendorPage("vendor.payment_integration.manage", g, "payment_integration",
+			"ربط حساب الدفع (Stryve)", "Payment account (Stryve)"),
 	}
 }
 

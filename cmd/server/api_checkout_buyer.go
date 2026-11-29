@@ -26,7 +26,7 @@ func (q *apiQuoteResolver) checkBuyerChoices(ctx context.Context, requested *com
 	if err != nil || selected == nil {
 		return apperr.Validation("checkout.payment_method_unknown", "طريقة الدفع المحددة غير معروفة. The selected payment method is not recognised.", nil)
 	}
-	if !selected.IsActive || !selected.IsCheckoutEnabled {
+	if !selected.AvailableForCheckout() {
 		return apperr.Validation("checkout.payment_method_unavailable", "طريقة الدفع المحددة غير متاحة حالياً. The selected payment method is not available.", nil)
 	}
 	requested.PaymentMethod = method

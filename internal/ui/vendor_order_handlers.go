@@ -86,6 +86,7 @@ func (h *UIHandler) VendorOrdersPage(w http.ResponseWriter, r *http.Request) {
 		data.Couriers = couriers
 	}
 
+	ctx = h.vendorStryveContext(ctx, actor.OrganizationID, data.Shipments)
 	h.renderPage(ctx, w, "render vendor orders page", pages.VendorOrders(data, lang, dir, h.isHTMX(r)))
 }
 
@@ -170,6 +171,14 @@ func (h *UIHandler) VendorOrderDetailPage(w http.ResponseWriter, r *http.Request
 
 	noticeType := r.URL.Query().Get("notice")
 	noticeMsg := r.URL.Query().Get("msg")
+	if h.supplierInvoices != nil && h.supplierInvoices.SupplierRead != nil {
+		waiting, err := h.supplierInvoices.SupplierRead.NeedsConnection(database.WithTenant(ctx, actor.OrganizationID), actor.OrganizationID, shipment.ID)
+		if err != nil {
+			h.logLoadErr(ctx, "Stryve supplier shipment state", err)
+		} else if waiting {
+			noticeType, noticeMsg = "warning", i18n.T(lang, "supplierpay.supplier.accepted_disconnected")
+		}
+	}
 
 	data := pages.VendorOrderDetailData{
 		// The buyer branch phone is masked in the copy the page renders
@@ -186,6 +195,7 @@ func (h *UIHandler) VendorOrderDetailPage(w http.ResponseWriter, r *http.Request
 		Dir:        dir,
 	}
 
+	ctx = h.vendorStryveContext(ctx, actor.OrganizationID, []*commerce.OrderShipment{shipment})
 	h.renderPage(ctx, w, "render vendor order detail", pages.VendorOrderDetail(data))
 }
 

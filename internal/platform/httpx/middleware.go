@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"github.com/moqasem061-dot/dawa24/internal/platform/logredact"
 	"log/slog"
 	"net"
 	"net/http"
@@ -89,7 +90,7 @@ func Recover(log *slog.Logger) func(http.Handler) http.Handler {
 				stack := string(debug.Stack())
 				log.ErrorContext(r.Context(), "panic recovered",
 					"panic", rec,
-					"path", r.URL.Path,
+					"path", logredact.Path(r.URL.Path),
 					"method", r.Method,
 					"stack", stack,
 				)
@@ -216,7 +217,7 @@ func Logger(log *slog.Logger) func(http.Handler) http.Handler {
 			}
 			log.Log(r.Context(), level, "http request", append([]any{
 				"method", r.Method,
-				"path", r.URL.Path,
+				"path", logredact.Path(r.URL.Path),
 				"status", sw.status,
 				"bytes", sw.bytes,
 				"duration_ms", time.Since(start).Milliseconds(),
@@ -238,6 +239,10 @@ func Logger(log *slog.Logger) func(http.Handler) http.Handler {
 // is Arabic-first, not because it is alphabetically convenient.
 func Locale(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/webhooks/stryve/") {
+			next.ServeHTTP(w, r)
+			return
+		}
 		var lang i18n.Lang
 
 		switch {

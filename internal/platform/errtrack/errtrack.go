@@ -28,6 +28,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"github.com/moqasem061-dot/dawa24/internal/platform/logredact"
 	"log/slog"
 	"net/http"
 	"reflect"
@@ -294,7 +295,7 @@ func FromRequest(r *http.Request, e Event) Event {
 		return e
 	}
 	e.HTTPMethod = r.Method
-	e.URLPath = r.URL.Path
+	e.URLPath = logredact.Path(r.URL.Path)
 	e.UserAgent = r.UserAgent()
 	e.IPAddress = clientIP(r)
 	return e

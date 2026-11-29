@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/moqasem061-dot/dawa24/internal/platform/authctx"
+	"github.com/moqasem061-dot/dawa24/internal/platform/rbac"
 	"github.com/moqasem061-dot/dawa24/internal/shared/i18n"
 	"github.com/moqasem061-dot/dawa24/internal/ui/components"
 	"github.com/moqasem061-dot/dawa24/internal/ui/layouts"
@@ -179,6 +180,10 @@ templ walletContent(data WalletViewData, lang, dir string) {
 
 		<!-- Section 2: Saved Payment Methods -->
 		<div class="d-flex flex-col gap-4" x-show="activeSection === 'payments'">
+			{{ actor:=authctx.FromContext(ctx) }}
+			if stryveNumberSettings(ctx)&&actor.Can(rbac.BuyOrderCreate.KeyFor(actor.DashboardScope())) {
+				<a href="/customer/payments/stryve/number" class="btn btn-secondary btn-sm">{ i18n.T(lang,"supplierpay.number.title") }</a>
+			}
 			<div class="d-flex items-center justify-between flex-wrap gap-3">
 				<div>
 					<h2 class="font-bold text-base m-0">

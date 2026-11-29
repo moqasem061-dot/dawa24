@@ -62,6 +62,7 @@ templ VendorOrderShipmentCard(sh *commerce.OrderShipment, data VendorOrdersData,
 					<span class="badge badge-slate text-xs font-black">{ string(sh.Status) }</span>
 				}
 
+				@VendorStryveBadge(sh.ID,lang)
 				if sh.IsNegotiation {
 					<span class="badge badge-amber text-xs font-black gap-1">
 						@components.IconTag("icon-xs")

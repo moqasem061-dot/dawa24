@@ -84,7 +84,14 @@ var defaultCoreFlags = []FeatureFlag{
 	{Key: "services.enabled", Name: map[string]string{"ar": "الخدمات المؤسسية", "en": "Institutional Services"}, Description: map[string]string{"ar": "تفعيل طلبات الخدمات المؤسسية للمستشفيات والشركات", "en": "Corporate and institutional services"}, IsEnabled: true},
 	{Key: "compare.enabled", Name: map[string]string{"ar": "مقارنة خطط التوريد", "en": "Plan Comparison"}, Description: map[string]string{"ar": "تفعيل جداول مقارنة الخطط والاشتراكات", "en": "Subscription plan comparisons"}, IsEnabled: true},
 	{Key: KeyERPEnabled, Name: map[string]string{"ar": "تكامل الأنظمة (ERP)", "en": "Systems integration (ERP)"}, Description: map[string]string{"ar": "تشغيل أو إيقاف تكامل الأنظمة لكل الصيدليات والموردين", "en": "Turns the ERP integration on or off for every pharmacy and supplier"}, IsEnabled: true},
+	{Key: KeyStryveEnabled, Name: map[string]string{"ar": "الدفع للموردين عبر Stryve", "en": "Pay suppliers with Stryve"}, Description: map[string]string{"ar": "تشغيل أو إيقاف الدفع للموردين عبر Stryve لكل الصيدليات والموردين", "en": "Turns paying suppliers with Stryve on or off for every pharmacy and supplier"}, IsEnabled: false},
 }
+
+// KeyStryveEnabled is the runtime switch for paying suppliers with Stryve. The
+// deployment switch (STRYVE_ENABLED) decides whether the feature exists at all;
+// this key turns it on and off without a restart. Unlike the ERP switch it
+// starts off: nothing changes until an admin turns it on.
+const KeyStryveEnabled = "stryve.enabled"
 
 // KeyERPEnabled is the runtime switch for the ERP integration. The deployment
 // switch (ERP_API_ENABLED) still decides whether the integration exists at

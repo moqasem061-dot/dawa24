@@ -178,6 +178,8 @@ type AdminOrderKPIs struct {
 
 // OrderShipment represents a vendor-specific shipment split from a master order.
 type OrderShipment struct {
+	PaymentMethodOverride *string `json:"-"`
+	ManualPaidAt *time.Time `json:"-"`
 	ID             int64        `json:"id"`
 	PublicID       string       `json:"public_id"`
 	OrderID        int64        `json:"order_id"`

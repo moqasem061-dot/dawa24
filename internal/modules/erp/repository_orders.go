@@ -62,6 +62,7 @@ type SalesRow struct {
 	Subtotal, ShippingFee, Total                                    money.Amount
 	Customer                                                        CustomerInfo
 	Lines                                                           []OrderLine
+	Payment                                                         *OrderPayment
 }
 
 // PurchaseShipment is one supplier's shipment inside a buyer's order.
@@ -86,6 +87,7 @@ type PurchaseRow struct {
 	BuyerName                        map[string]string
 	Ordering                         ContactInfo
 	Shipments                        []PurchaseShipment
+	Payment                          *OrderPayment
 }
 
 // OrderImport is one acknowledgement to store. ShipmentID is set for sales.

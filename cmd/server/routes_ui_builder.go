@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"github.com/moqasem061-dot/dawa24/internal/composition/supplierpayports"
 	"log/slog"
 
 	"github.com/jackc/pgx/v5"
@@ -73,12 +74,12 @@ func buildUIHandler(
 	catRepoUI := catalogPostgres.NewRepository(db)
 	orgRepoUI := orgPostgres.NewRepository(db)
 	ingRepoUI := ingestPostgres.NewRepository(db)
-	commRepoUI := commercePostgres.NewRepository(db).WithWalletRefunder(billingPostgres.NewRepository(db)).WithWalletPayer(billingPostgres.NewRepository(db))
+	commRepoUI := commercePostgres.NewRepository(db).WithWalletRefunder(billingPostgres.NewRepository(db)).WithWalletPayer(billingPostgres.NewRepository(db)).WithShipmentAcceptedHook(supplierPayAcceptance(cfg, db, log)).WithShipmentChangedHook(supplierPayShipmentChanges(cfg, db, log)).WithIntegratedPaymentSync(supplierpayports.OrderPaymentSync(db))
 	invRepoUI := inventoryPostgres.NewRepository(db)
 	notifRepoUI := notificationsPostgres.NewRepository(db)
 	promoRepoUI := promoPostgres.NewRepository(db)
 	adminRepoUI := platformadminPostgres.NewRepository(db)
-	billRepoUI := billingPostgres.NewRepository(db)
+	billRepoUI := billingPostgres.NewRepository(db).WithShipmentSettlement(supplierpayports.ManualShipmentSettlement(db))
 	chatRepoUI := chatPostgres.NewRepository(db)
 	wfRepoUI := workflowPostgres.NewRepository(db)
 	hrRepoUI := hrPostgres.NewRepository(db)
