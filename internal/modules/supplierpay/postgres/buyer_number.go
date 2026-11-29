@@ -12,13 +12,14 @@ import (
 
 func (r *Repository) NumberCandidates(ctx context.Context, target supplierpay.NumberTarget) ([]supplierpay.NumberCandidate, error) {
 	var remembered, branch, user string
+	var rememberedConfirmed bool
 	err := r.db.InReadTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT COALESCE(n.mobile_number,''),COALESCE(b.phone,''),COALESCE(u.phone,'')
+		return tx.QueryRow(ctx, `SELECT COALESCE(n.mobile_number,''),COALESCE(n.confirmed_at IS NOT NULL,false),COALESCE(b.phone,''),COALESCE(u.phone,'')
    FROM org.branches b JOIN commerce.orders o ON o.branch_id=b.id AND o.id=$3 AND o.organization_id=$1
    LEFT JOIN supplierpay.buyer_numbers n ON n.buyer_branch_id=b.id AND n.buyer_org_id=$1
-   LEFT JOIN identity.users u ON u.id=o.customer_id WHERE b.id=$2 AND b.organization_id=$1`, target.BuyerOrgID, target.BuyerBranchID, target.OrderID).Scan(&remembered, &branch, &user)
+   LEFT JOIN identity.users u ON u.id=o.customer_id WHERE b.id=$2 AND b.organization_id=$1`, target.BuyerOrgID, target.BuyerBranchID, target.OrderID).Scan(&remembered, &rememberedConfirmed, &branch, &user)
 	})
-	return []supplierpay.NumberCandidate{{Mobile: remembered, Source: "remembered"}, {Mobile: branch, Source: "branch"}, {Mobile: user, Source: "user"}}, err
+	return []supplierpay.NumberCandidate{{Mobile: remembered, Source: "remembered", Confirmed: rememberedConfirmed}, {Mobile: branch, Source: "branch"}, {Mobile: user, Source: "user"}}, err
 }
 
 func (r *Repository) NumberConfirmed(ctx context.Context, target supplierpay.NumberTarget) (bool, error) {
@@ -45,7 +46,13 @@ func (r *Repository) ReserveNumberLookup(ctx context.Context, in supplierpay.Num
 			return err
 		}
 		if count >= limit {
-			return apperr.Conflict("supplierpay.number.rate_limited", "محاولات كثيرة؛ حاول لاحقاً. Too many attempts; try again later.")
+			wait := "ساعة"
+			waitEN := "an hour"
+			if in.Kind == "typed" {
+				wait, waitEN = "10 دقائق", "10 minutes"
+			}
+			return apperr.New(apperr.KindRateLimited, supplierpay.NumberRateLimitCode,
+				"محاولات كثيرة للتحقق من الرقم. حاول مرة أخرى بعد "+wait+". Too many number checks; try again in "+waitEN+".")
 		}
 		_, err := tx.Exec(ctx, `INSERT INTO supplierpay.lookup_attempts(buyer_org_id,buyer_branch_id,number_suffix,kind,created_at)VALUES($1,$2,$3,$4,$5)`, in.Target.BuyerOrgID, in.Target.BuyerBranchID, in.Suffix, in.Kind, in.At)
 		return err

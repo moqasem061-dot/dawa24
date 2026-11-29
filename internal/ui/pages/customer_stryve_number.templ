@@ -15,6 +15,9 @@ type StryveNumberPage struct {
 	Action, SignupURL, Back string
 	Branches                []StryveNumberBranch
 	Saved                   bool
+	// Error is a user-safe message (invalid number, too many checks, account
+	// not ready) shown on the page instead of a generic toast.
+	Error string
 }
 
 templ CustomerStryveNumber(data StryveNumberPage, lang, dir string) {
@@ -24,6 +27,9 @@ templ CustomerStryveNumber(data StryveNumberPage, lang, dir string) {
 			<p class="text-secondary">{ i18n.T(lang,"supplierpay.number.notice") }</p>
 			if data.Saved {
 				<p role="status">{ i18n.T(lang,"supplierpay.number.saved") }</p>
+			}
+			if data.Error != "" {
+				<p role="alert" class="alert alert-danger">{ data.Error }</p>
 			}
 			<form method="POST" action={ templ.SafeURL(data.Action) } class="stack-md">
 				if len(data.Branches)>0 {

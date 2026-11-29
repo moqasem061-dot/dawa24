@@ -79,7 +79,17 @@ func (s *BuyerNumberService) resolveWithCredentials(ctx context.Context, target 
 		}
 		seen[mobile] = true
 		candidate.Mobile = mobile
+		if candidate.Confirmed {
+			// Already confirmed with Stryve for this branch: no new lookup, so
+			// repeated Pay presses do not spend the buyer's lookup budget.
+			return NumberAnswer{Found: true}, nil
+		}
 		found, err := s.lookup(ctx, target, cred, candidate, "auto")
+		if IsNumberRateLimited(err) {
+			// Automatic lookups are a convenience: when their budget is spent,
+			// ask the buyer to type the number instead of failing the payment.
+			return NumberAnswer{}, nil
+		}
 		if err != nil {
 			return NumberAnswer{}, err
 		}
@@ -150,6 +160,15 @@ func (s *BuyerNumberService) numberCredentials(ctx context.Context, invoice Invo
 		return stryve.Credentials{}, ErrInvoiceUnavailable
 	}
 	return s.Vault.Open(database.WithTenant(ctx, invoice.SupplierOrgID), invoice.ConnectionID, invoice.SupplierOrgID, *invoice.CredentialsVer)
+}
+
+// NumberRateLimitCode identifies the buyer-number lookup budget error.
+const NumberRateLimitCode = "supplierpay.number.rate_limited"
+
+// IsNumberRateLimited reports whether err is the lookup budget error.
+func IsNumberRateLimited(err error) bool {
+	e, ok := apperr.As(err)
+	return ok && e.Code == NumberRateLimitCode
 }
 
 func notReadyMobile() error {

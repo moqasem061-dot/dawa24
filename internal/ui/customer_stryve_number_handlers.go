@@ -9,6 +9,7 @@ import (
 	"github.com/moqasem061-dot/dawa24/internal/modules/supplierpay"
 	"github.com/moqasem061-dot/dawa24/internal/platform/authctx"
 	"github.com/moqasem061-dot/dawa24/internal/platform/database"
+	"github.com/moqasem061-dot/dawa24/internal/shared/apperr"
 	"github.com/moqasem061-dot/dawa24/internal/shared/i18n"
 	"github.com/moqasem061-dot/dawa24/internal/ui/pages"
 )
@@ -37,24 +38,40 @@ func (h *UIHandler) CustomerStryveNumber(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	lang, dir := resolveLocale(r)
-	signup := ""
+	data := pages.StryveNumberPage{Action: stryveNumberPath(publicID), Back: fmt.Sprintf("/orders/%d", invoice.OrderID)}
 	if r.Method == http.MethodPost {
 		if err := r.ParseForm(); err != nil {
 			http.NotFound(w, r)
 			return
 		}
 		answer, err := h.supplierInvoices.Numbers.Confirm(database.WithTenant(r.Context(), invoice.BuyerOrgID), invoice.Invoice, actor.UserID, r.FormValue("mobile_number"))
-		if err != nil {
+		if msg, ok := stryveNumberUserError(err, lang); ok {
+			data.Error = msg
+		} else if err != nil {
 			h.renderError(w, r, err)
 			return
-		}
-		if answer.Found {
+		} else if answer.Found {
 			http.Redirect(w, r, stryveGoPath(invoice.PublicID), http.StatusSeeOther)
 			return
 		}
-		signup = answer.SignupURL
+		data.SignupURL = answer.SignupURL
 	}
-	h.renderPage(r.Context(), w, "render Stryve buyer number", pages.CustomerStryveNumber(pages.StryveNumberPage{Action: stryveNumberPath(publicID), SignupURL: signup, Back: fmt.Sprintf("/orders/%d", invoice.OrderID)}, lang, dir))
+	h.renderPage(r.Context(), w, "render Stryve buyer number", pages.CustomerStryveNumber(data, lang, dir))
+}
+
+// stryveNumberUserError returns the message to show on the number page for an
+// error the buyer can act on (bad number, too many checks, account not ready).
+// Anything else goes through the normal error page.
+func stryveNumberUserError(err error, lang string) (string, bool) {
+	e, ok := apperr.As(err)
+	if !ok {
+		return "", false
+	}
+	switch e.Kind {
+	case apperr.KindValidation, apperr.KindRateLimited:
+		return e.LocalizedMsg(lang), true
+	}
+	return "", false
 }
 
 func (h *UIHandler) customerStryveNumberSettings(w http.ResponseWriter, r *http.Request) {
@@ -94,11 +111,14 @@ func (h *UIHandler) customerStryveNumberSettings(w http.ResponseWriter, r *http.
 			return
 		}
 		err := h.supplierInvoices.Numbers.Change(ctx, supplierpay.NumberTarget{BuyerOrgID: orgID, BuyerBranchID: branchID, ActorUserID: actor.UserID}, r.FormValue("mobile_number"))
-		if err != nil {
+		if msg, ok := stryveNumberUserError(err, lang); ok {
+			data.Error = msg
+		} else if err != nil {
 			h.renderError(w, r, err)
 			return
+		} else {
+			data.Saved = true
 		}
-		data.Saved = true
 	}
 	h.renderPage(ctx, w, "render Stryve number settings", pages.CustomerStryveNumber(data, lang, dir))
 }
