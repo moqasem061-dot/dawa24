@@ -97,8 +97,8 @@ func TestTokenIssuedAndRejected(t *testing.T) {
 		t.Errorf("ExpiresAt = %v, want %v", tok.ExpiresAt, want)
 	}
 	reqs := e.srv.RequestsTo("/oauth2/token")
-	if len(reqs) != 1 || !strings.HasPrefix(reqs[0].ContentType, "multipart/form-data") {
-		t.Fatalf("token request not multipart: %+v", reqs)
+	if len(reqs) != 1 || !strings.HasPrefix(reqs[0].ContentType, "application/json") {
+		t.Fatalf("token request not JSON: %+v", reqs)
 	}
 	if reqs[0].Fields["grantType"] != "client_credentials" {
 		t.Errorf("grantType = %q", reqs[0].Fields["grantType"])
@@ -125,15 +125,15 @@ func TestCreateInvoiceMoneyIsExactAndSigned(t *testing.T) {
 	}
 	reqs := e.srv.RequestsTo("/payments/invoices/create")
 	last := reqs[len(reqs)-1]
-	if !strings.HasPrefix(last.ContentType, "multipart/form-data") || !last.HasBearer {
-		t.Errorf("create must be multipart with a bearer token: %+v", last)
+	if !strings.HasPrefix(last.ContentType, "application/json") || !last.HasBearer {
+		t.Errorf("create must be JSON with a bearer token: %+v", last)
 	}
 	if last.Fields["signed_field_names"] != "supplier_reference,amount,transaction_time" {
 		t.Errorf("signed_field_names = %q", last.Fields["signed_field_names"])
 	}
-	// 10:00 UTC on 29 Nov is 12:00 in Cairo (UTC+2).
-	if last.Fields["transaction_time"] != "20261129120000" {
-		t.Errorf("transaction_time = %q, want Cairo YmdHis", last.Fields["transaction_time"])
+	// Stryve requires UTC YmdHis (supplier-integration docs).
+	if last.Fields["transaction_time"] != "20261129100000" {
+		t.Errorf("transaction_time = %q, want UTC YmdHis", last.Fields["transaction_time"])
 	}
 	if _, has := last.Fields["mobile_number"]; has {
 		t.Error("the create call must not carry a mobile number (research R10)")
@@ -168,7 +168,7 @@ func TestCheckStatus(t *testing.T) {
 		t.Fatalf("by reference: %+v, %v", st, err)
 	}
 	reqs := e.srv.RequestsTo("/payments/invoices/check-status")
-	if ct := reqs[0].ContentType; ct != "application/x-www-form-urlencoded" {
+	if ct := reqs[0].ContentType; ct != "application/json" {
 		t.Errorf("check-status content type = %q", ct)
 	}
 	// Unknown invoice.
@@ -228,7 +228,7 @@ func TestCheckNumberAndSignupLink(t *testing.T) {
 	if err != nil || !strings.HasPrefix(link, "https://") {
 		t.Fatalf("SignupLink = %q, %v", link, err)
 	}
-	if ct := e.srv.RequestsTo("/payments/check-number")[0].ContentType; !strings.HasPrefix(ct, "multipart/form-data") {
+	if ct := e.srv.RequestsTo("/payments/check-number")[0].ContentType; !strings.HasPrefix(ct, "application/json") {
 		t.Errorf("check-number content type = %q", ct)
 	}
 }

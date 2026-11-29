@@ -30,20 +30,22 @@ func TestSignalServiceNeverTrustsPaidAndComparesExactAmount(t *testing.T) {
 		return []stryve.SignalKey{{Secret: "test-key"}}, nil
 	}}
 	target := SignalConnection{ID: 1, OrganizationID: 2}
-	values := url.Values{"amount": {"123455"}, "paid": {"1"}, "supplier_reference": {"D24-ref"}, "stryve_invoice_id": {"remote"}, "transaction_time": {"20230820144312"}, "signed_field_names": {"amount,paid,supplier_reference,transaction_time,stryve_invoice_id"}}
+	// Server callback exactly as Stryve documents it: EGP with decimals, no
+	// invoice id among the signed fields.
+	values := url.Values{"amount": {"1234.55"}, "paid": {"1"}, "supplier_reference": {"D24-ref"}, "transaction_time": {"20261121120500"}, "signed_field_names": {stryve.CallbackSignedFields}}
 	signServiceTest(values)
-	if ok, err := svc.Receive(context.Background(), target, nil, "callback", values, nil); err != nil || !ok || repo.record.Outcome != "checked" {
+	if ok, err := svc.Receive(context.Background(), target, nil, "callback", values, nil); err != nil || !ok || repo.record.Outcome != "checked" || !repo.record.Enqueue {
 		t.Fatalf("valid: %v %v %+v", ok, err, repo.record)
 	}
-	values.Set("amount", "123456")
+	values.Set("amount", "1234.56")
 	signServiceTest(values)
 	if _, err := svc.Receive(context.Background(), target, nil, "callback", values, nil); err != nil || repo.record.Outcome != "amount_mismatch" {
 		t.Fatalf("mismatch: %v %+v", err, repo.record)
 	}
-	values.Set("amount", "1234.55")
+	values.Set("amount", "123455") // piastres are not Stryve's unit
 	signServiceTest(values)
 	if _, err := svc.Receive(context.Background(), target, nil, "callback", values, nil); err != nil || repo.record.Outcome != "amount_mismatch" {
-		t.Fatal("decimal signal accepted as minor units")
+		t.Fatal("minor-unit amount accepted as EGP")
 	}
 	values.Set("signature", "invalid")
 	if ok, err := svc.Receive(context.Background(), target, nil, "callback", values, nil); err != nil || ok || repo.record.Enqueue {
@@ -52,6 +54,13 @@ func TestSignalServiceNeverTrustsPaidAndComparesExactAmount(t *testing.T) {
 	invoice := &InvoiceWork{Invoice: Invoice{ID: 4, ConnectionID: 1, SupplierOrgID: 2}}
 	if ok, err := svc.Receive(context.Background(), target, invoice, "return", values, nil); err != nil || !ok || !repo.record.Enqueue {
 		t.Fatal("invalid owned return failed normal check")
+	}
+	// A valid browser return signs stryve_invoice_id too.
+	ret := url.Values{"amount": {"1234.55"}, "paid": {"1"}, "supplier_reference": {"D24-ref"}, "stryve_invoice_id": {"remote"}, "transaction_time": {"20261121120500"}, "signed_field_names": {stryve.ReturnSignedFields}}
+	signServiceTest(ret)
+	owned := &InvoiceWork{Invoice: Invoice{ID: 4, ConnectionID: 1, SupplierOrgID: 2, SupplierReference: "D24-ref", StryveInvoiceID: "remote", Amount: money.FromMinor(123455)}}
+	if ok, err := svc.Receive(context.Background(), target, owned, "return", ret, nil); err != nil || !ok || repo.record.Outcome != "checked" {
+		t.Fatalf("valid return: %v %v %+v", ok, err, repo.record)
 	}
 }
 

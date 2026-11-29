@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/url"
 	"testing"
 	"time"
@@ -118,49 +119,54 @@ func (c adoptionClient) CheckStatus(context.Context, stryve.Credentials, stryve.
 	return c.answer, nil
 }
 
-func TestInvoiceCreateAdoptionRequiresBothFieldsAndTimeout(t *testing.T) {
-	for _, tc := range []struct {
-		name, reference, redirect string
-		timeout, ok               bool
-	}{
-		{"verified", "same", "https://pay.stryve.example/pay/existing", true, true},
-		{"reference absent", "", "https://pay.stryve.example/pay/existing", true, false},
-		{"redirect absent", "same", "", true, false},
-		{"wrong reference", "foreign", "https://pay.stryve.example/pay/existing", true, false},
-		{"no timeout", "same", "https://pay.stryve.example/pay/existing", false, false},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			l, svc, args := prepareCreate(t, "125.10")
-			var reference string
-			if err := l.db.InTx(l.ctx(), func(ctx context.Context, tx pgx.Tx) error {
-				return tx.QueryRow(ctx, `UPDATE supplierpay.invoices SET create_attempts=1,create_timed_out_at=CASE WHEN $2 THEN now() ELSE NULL END WHERE id=$1 RETURNING supplier_reference`, args.InvoiceID, tc.timeout).Scan(&reference)
-			}); err != nil {
-				t.Fatal(err)
-			}
-			if tc.reference != "same" {
-				reference = tc.reference
-			}
-			svc.Client = adoptionClient{Client: svc.Client, answer: stryve.StatusResult{InvoiceID: "existing", Status: stryve.StatusPending, SupplierReference: reference, RedirectURL: tc.redirect}}
-			err := svc.CreateInvoice(l.ctx(), args)
-			if (err == nil) != tc.ok {
-				t.Fatalf("adoption=%v want success=%v", err, tc.ok)
-			}
-			if len(l.srv.RequestsTo("/payments/invoices/create")) != 0 {
-				t.Fatal("adoption retry created a second invoice")
-			}
-			if tc.ok {
-				if n := l.scalar(t, `SELECT count(*) FROM supplierpay.invoices WHERE id=$1 AND status='awaiting_payment' AND stryve_invoice_id='existing'`, args.InvoiceID); n != 1 {
-					t.Fatal("verified invoice not adopted")
-				}
-			} else {
-				if n := l.scalar(t, `SELECT count(*) FROM supplierpay.invoices WHERE id=$1 AND status='preparing' AND stryve_invoice_id IS NULL`, args.InvoiceID); n != 1 {
-					t.Fatal("unsafe invoice adopted")
-				}
-				if len(l.notice.n) < 2 {
-					t.Fatal("unsafe adoption did not alert supplier and admin")
-				}
-			}
-		})
+func mustCred(t *testing.T, l *lifecycle, svc *supplierpay.InvoiceService, args queue.SupplierPayCreateInvoiceArgs) stryve.Credentials {
+	t.Helper()
+	var connectionID int64
+	var version int
+	if err := l.db.InReadTx(l.ctx(), func(ctx context.Context, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT connection_id,credentials_version FROM supplierpay.invoices WHERE id=$1`, args.InvoiceID).Scan(&connectionID, &version)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	cred, err := svc.Vault.Open(l.ctx(), connectionID, args.SupplierOrgID, version)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return cred
+}
+
+// After an uncertain create, the retry resends the same supplier_reference.
+// Stryve (and the fake, per the supplier-integration docs) answers with the
+// existing redirect_url and no invoice_id; the client finds the id by our
+// reference. Exactly one invoice exists at Stryve.
+func TestInvoiceCreateRetryReusesExistingInvoice(t *testing.T) {
+	l, svc, args := prepareCreate(t, "125.10")
+	var reference string
+	if err := l.db.InTx(l.ctx(), func(ctx context.Context, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `UPDATE supplierpay.invoices SET create_attempts=1,create_timed_out_at=now() WHERE id=$1 RETURNING supplier_reference`, args.InvoiceID).Scan(&reference)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// The first create reached Stryve but its answer was lost.
+	first, err := svc.Client.CreateInvoice(l.ctx(), mustCred(t, l, svc, args), stryve.CreateInvoiceRequest{SupplierReference: reference, Amount: money.MustParse("125.10"), ReturnURL: "https://dawa24.example/payments/stryve/return/x"})
+	if err != nil || first.InvoiceID == "" {
+		t.Fatalf("seed create: %+v %v", first, err)
+	}
+	if err := svc.CreateInvoice(l.ctx(), args); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(l.srv.RequestsTo("/payments/invoices/create")); n != 2 {
+		t.Fatalf("create calls = %d, want 2 (seed + retry)", n)
+	}
+	if n := l.scalar(t, `SELECT count(*) FROM supplierpay.invoices WHERE id=$1 AND status='awaiting_payment' AND stryve_invoice_id=$2`, args.InvoiceID, first.InvoiceID); n != 1 {
+		t.Fatal("retry did not adopt the existing Stryve invoice")
+	}
+	var n int
+	if _, err := fmt.Sscanf(first.InvoiceID, "inv-%d", &n); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := l.srv.Invoice(fmt.Sprintf("inv-%d", n+1)); ok {
+		t.Fatal("retry created a second Stryve invoice")
 	}
 }
 

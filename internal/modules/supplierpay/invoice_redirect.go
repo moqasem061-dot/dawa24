@@ -24,13 +24,20 @@ func ValidatePayURL(raw string, hosts []string) (string, error) {
 	return "", ErrUnsafePayURL
 }
 
-func adoptInvoice(invoice Invoice, res stryve.StatusResult, hosts []string) (stryve.CreateInvoiceResult, error) {
-	if invoice.CreateTimedOutAt == nil || res.InvoiceID == "" || res.SupplierReference == "" || res.SupplierReference != invoice.SupplierReference || res.RedirectURL == "" || (res.Status != stryve.StatusPending && res.Status != stryve.StatusPaid) {
-		return stryve.CreateInvoiceResult{}, ErrUnsafeAdoption
+// adoptInvoice accepts the Stryve invoice found by our own unique
+// supplier_reference after an uncertain create. Stryve's check-status answer
+// carries no reference or redirect URL (supplier-integration docs), so the
+// lookup key itself binds it to this invoice; it must also report a documented
+// status and, when present, exactly our amount.
+func adoptInvoice(invoice Invoice, res stryve.StatusResult) (string, error) {
+	if invoice.CreateTimedOutAt == nil && invoice.CreateAttempts == 0 {
+		return "", ErrUnsafeAdoption
 	}
-	redirect, err := ValidatePayURL(res.RedirectURL, hosts)
-	if err != nil {
-		return stryve.CreateInvoiceResult{}, ErrUnsafeAdoption
+	if res.InvoiceID == "" || !res.Status.Known() || res.HasAmount && res.Amount.Minor() != invoice.Amount.Minor() {
+		return "", ErrUnsafeAdoption
 	}
-	return stryve.CreateInvoiceResult{InvoiceID: res.InvoiceID, RedirectURL: redirect}, nil
+	if res.SupplierReference != "" && res.SupplierReference != invoice.SupplierReference {
+		return "", ErrUnsafeAdoption
+	}
+	return res.InvoiceID, nil
 }

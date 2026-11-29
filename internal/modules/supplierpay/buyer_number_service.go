@@ -2,6 +2,7 @@ package supplierpay
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/moqasem061-dot/dawa24/internal/platform/database"
@@ -108,6 +109,10 @@ func (s *BuyerNumberService) Confirm(ctx context.Context, invoice Invoice, actor
 	}
 	// The typed form is an explicit request to find or sign up this number.
 	link, err := s.Client.SignupLink(stryve.WithPriority(ctx, stryve.BuyerInitiated), cred, mobile)
+	if errors.Is(err, stryve.ErrAlreadyRegistered) {
+		// Registered, but check-number said it cannot use money features yet.
+		return NumberAnswer{}, notReadyMobile()
+	}
 	if err != nil {
 		return NumberAnswer{}, err
 	}
@@ -145,6 +150,10 @@ func (s *BuyerNumberService) numberCredentials(ctx context.Context, invoice Invo
 		return stryve.Credentials{}, ErrInvoiceUnavailable
 	}
 	return s.Vault.Open(database.WithTenant(ctx, invoice.SupplierOrgID), invoice.ConnectionID, invoice.SupplierOrgID, *invoice.CredentialsVer)
+}
+
+func notReadyMobile() error {
+	return apperr.Validation("supplierpay.number.not_ready", "هذا الرقم له حساب في سترايف لكنه غير مفعّل للدفع بعد. فعّل المحفظة من تطبيق سترايف ثم حاول مرة أخرى. This number has a Stryve account that is not ready for payments yet. Activate your wallet in the Stryve app, then try again.", nil)
 }
 
 func invalidMobile() error {

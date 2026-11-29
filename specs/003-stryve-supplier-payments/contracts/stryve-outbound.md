@@ -1,5 +1,28 @@
 # Contract: Calls Dawa24 makes to Stryve (outbound)
 
+> **Updated 2026-11-29 to Stryve's supplier-integration docs**
+> (`https://portal-staging.getstryve.app/docs/supplier-integration`), which supersede the
+> Bruno export and PDF below where they differ:
+> - `STRYVE_BASE_URL` = origin **plus `/api/v1`** (staging:
+>   `https://portal-staging.getstryve.app/api/v1`); paths below are relative to it.
+> - Every call is **JSON** (`Content-Type: application/json`), all values sent as strings.
+> - `transaction_time` / `timestamp` are **UTC** `YmdHis`; `amount` is EGP with two
+>   decimals (`1500.00`), signed exactly as sent.
+> - Create answers **201**; a retry with the same `supplier_reference` answers 200 with
+>   the existing `redirect_url` and **no `invoice_id`** (we look it up by reference and
+>   require the same amount); a non-payable existing invoice answers 403.
+> - Check-status returns `amount`; a different amount never becomes paid and alerts the
+>   admin once. Statuses: `paid` (only paid), `pending`, `overdue`, `processing`,
+>   `waiting_settlement` (not paid yet, normal schedule), `partially_paid`, `rejected`,
+>   `cancelled` (recorded as `remote_<status>` for admins).
+> - Cancel: `"Invoice cancelled successfully"` / `"Invoice already cancelled"`; 403 when it
+>   can no longer be cancelled.
+> - `send-for-signup` on a registered number answers `success:false` "User is already
+>   registered" (shown to the buyer as "account not ready for payments").
+> - Return signs `amount,paid,supplier_reference,stryve_invoice_id,transaction_time`;
+>   callback (JSON) signs `amount,paid,supplier_reference,transaction_time`. We require
+>   exactly these lists (contracts/stryve-inbound.md).
+
 Source: Stryve "Suppliers Payment Integration v1.1" (Bruno export shared by the owner).
 Base URL: env `STRYVE_BASE_URL` only. All calls server-side, 10 s timeout, no redirects
 followed, body ≤64 KB, per-connection breaker, per-connection rate limiter **and one global

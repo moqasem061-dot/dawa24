@@ -22,40 +22,44 @@ type SignalKey struct {
 func (SignalKey) String() string   { return "[redacted]" }
 func (SignalKey) GoString() string { return "[redacted]" }
 
+// Signed field lists from Stryve's supplier-integration docs. A signal must use
+// exactly the list for its kind, in this order; anything else is rejected so a
+// sender cannot sign fewer fields.
+const (
+	ReturnSignedFields   = "amount,paid,supplier_reference,stryve_invoice_id,transaction_time"
+	CallbackSignedFields = "amount,paid,supplier_reference,transaction_time"
+)
+
+// SignalKind selects the expected signed field list.
+type SignalKind string
+
+const (
+	SignalReturn   SignalKind = "return"
+	SignalCallback SignalKind = "callback"
+)
+
 // VerifySignal consumes already decoded form/query values. Decoding again would
 // accept different bytes from the values subsequently bound to the invoice.
-func VerifySignal(keys []SignalKey, values url.Values, now time.Time) error {
+func VerifySignal(kind SignalKind, keys []SignalKey, values url.Values, now time.Time) error {
 	if len(values["signed_field_names"]) != 1 || len(values["signature"]) != 1 {
 		return ErrBadSignal
 	}
-	names := strings.Split(values.Get("signed_field_names"), ",")
-	if len(names) > 32 {
+	expected := CallbackSignedFields
+	if kind == SignalReturn {
+		expected = ReturnSignedFields
+	} else if kind != SignalCallback {
 		return ErrWeakSignalFields
 	}
-	seen := map[string]bool{}
+	if values.Get("signed_field_names") != expected {
+		return ErrWeakSignalFields
+	}
+	names := strings.Split(expected, ",")
 	pairs := make([]string, 0, len(names))
 	for _, name := range names {
-		if name == "" || len(name) > 64 || name == "signature" || name == "signed_field_names" || seen[name] {
-			return ErrWeakSignalFields
-		}
-		for _, ch := range name {
-			if !(ch >= 'a' && ch <= 'z' || ch == '_') {
-				return ErrWeakSignalFields
-			}
-		}
 		if len(values[name]) != 1 || len(values.Get(name)) > 4096 {
 			return ErrBadSignal
 		}
-		seen[name] = true
 		pairs = append(pairs, name+"="+values.Get(name))
-	}
-	for _, required := range []string{"amount", "paid", "supplier_reference", "transaction_time"} {
-		if !seen[required] {
-			return ErrWeakSignalFields
-		}
-	}
-	if !seen["stryve_reference"] && !seen["stryve_invoice_id"] {
-		return ErrWeakSignalFields
 	}
 	signature, err := base64.StdEncoding.DecodeString(values.Get("signature"))
 	if err != nil || len(signature) != sha256.Size {

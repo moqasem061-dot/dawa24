@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"github.com/jackc/pgx/v5"
 	"github.com/moqasem061-dot/dawa24/internal/modules/supplierpay"
+	"github.com/moqasem061-dot/dawa24/internal/platform/stryve"
 	"net/url"
 	"strconv"
 	"strings"
@@ -29,7 +30,9 @@ func TestSignalAmountReviewBlocksPaidAndQueuesOnce(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	values := url.Values{"amount": {"123456"}, "paid": {"1"}, "supplier_reference": {ref}, "stryve_invoice_id": {remote}, "transaction_time": {"20230820144312"}, "signed_field_names": {"amount,paid,supplier_reference,stryve_invoice_id,transaction_time"}}
+	// A documented server callback (no signed invoice id) whose EGP amount
+	// differs from the invoice's 1234.55 by one piastre.
+	values := url.Values{"amount": {"1234.56"}, "paid": {"1"}, "supplier_reference": {ref}, "transaction_time": {"20261121120500"}, "signed_field_names": {stryve.CallbackSignedFields}}
 	var parts []string
 	for _, f := range strings.Split(values.Get("signed_field_names"), ",") {
 		parts = append(parts, f+"="+values.Get(f))

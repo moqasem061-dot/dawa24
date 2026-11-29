@@ -8,14 +8,14 @@ import (
 	"errors"
 	"io"
 	"log/slog"
-	"mime/multipart"
 	"net"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 	"time"
-	_ "time/tzdata" // Africa/Cairo must resolve on hosts without a zoneinfo database
+
+	"github.com/moqasem061-dot/dawa24/internal/shared/money"
 )
 
 const (
@@ -29,8 +29,7 @@ const (
 )
 
 // Every call except Token must answer JSON with success == true (SEC-009).
-// Stryve's document shows check-number and send-for-signup answers without a
-// success field; if Stryve confirms that, relax it for those two calls only.
+// Stryve's supplier-integration docs show success on every answer.
 const requireSuccess = true
 
 // Config configures the real client.
@@ -63,7 +62,6 @@ type httpClient struct {
 	breakers *breakers
 	now      func() time.Time
 	log      *slog.Logger
-	cairo    *time.Location
 }
 
 var errRedirect = errors.New("stryve: redirects are not followed")
@@ -111,10 +109,6 @@ func New(cfg Config) (Client, error) {
 	if timeout <= 0 {
 		timeout = RequestTimeout
 	}
-	cairo, err := time.LoadLocation("Africa/Cairo")
-	if err != nil {
-		cairo = time.FixedZone("EET", 2*60*60)
-	}
 	return &httpClient{
 		base: u,
 		hc: &http.Client{
@@ -128,21 +122,22 @@ func New(cfg Config) (Client, error) {
 		breakers: newBreakers(threshold, window, openFor, now),
 		now:      now,
 		log:      log,
-		cairo:    cairo,
 	}, nil
 }
 
-// stamp is Stryve's YmdHis format in Africa/Cairo.
-func (c *httpClient) stamp() string { return c.now().In(c.cairo).Format("20060102150405") }
+// stamp is Stryve's YmdHis format in UTC (supplier-integration docs).
+func (c *httpClient) stamp() string { return c.now().UTC().Format("20060102150405") }
 
 type call struct {
-	name      string // for logs only
-	path      string
-	multipart bool
-	fields    []Field // sent in order; signed ones are listed by the caller
-	authed    bool
+	name   string // for logs only
+	path   string
+	fields []Field // sent as one JSON object of strings; signed ones are listed by the caller
+	authed bool
 	// notFoundIsDistinct maps a JSON "does not exist" answer to CodeNotFound.
 	notFoundIsDistinct bool
+	// alreadyRegisteredIsDistinct maps send-for-signup's success:false "User is
+	// already registered" answer to ErrAlreadyRegistered.
+	alreadyRegisteredIsDistinct bool
 }
 
 // reply is a validated JSON answer.
@@ -161,7 +156,7 @@ func (c *httpClient) Token(ctx context.Context, cred Credentials) (Token, error)
 
 func (c *httpClient) fetchToken(ctx context.Context, cred Credentials) (Token, error) {
 	r, err := c.do(ctx, cred, call{
-		name: "token", path: "/oauth2/token", multipart: true,
+		name: "token", path: "/oauth2/token",
 		fields: []Field{
 			{"clientId", cred.ClientID}, {"clientSecret", cred.ClientSecret}, {"grantType", "client_credentials"},
 		},
@@ -192,13 +187,30 @@ func (c *httpClient) CreateInvoice(ctx context.Context, cred Credentials, req Cr
 		Field{"signed_field_names", SignedFieldNames(signed)},
 		Field{"signature", Sign([]byte(cred.SigningKey), signed)},
 	)
-	r, err := c.authedCall(ctx, cred, call{name: "create_invoice", path: "/payments/invoices/create", multipart: true, fields: fields, authed: true})
+	r, err := c.authedCall(ctx, cred, call{name: "create_invoice", path: "/payments/invoices/create", fields: fields, authed: true})
 	if err != nil {
 		return CreateInvoiceResult{}, err
 	}
 	res := CreateInvoiceResult{InvoiceID: jsonString(r.body["invoice_id"]), RedirectURL: jsonString(r.body["redirect_url"])}
-	if res.InvoiceID == "" || res.RedirectURL == "" {
+	if res.RedirectURL == "" {
 		return CreateInvoiceResult{}, &Error{Code: CodeUnexpected, Status: r.status}
+	}
+	if amount, present, ok := jsonAmount(r.body["amount"]); !ok || present && amount.Minor() != req.Amount.Minor() {
+		return CreateInvoiceResult{}, &Error{Code: CodeUnexpected, Status: r.status}
+	}
+	if res.InvoiceID == "" {
+		// A retry with the same supplier_reference returns the still-payable
+		// invoice's redirect_url without invoice_id (supplier-integration docs).
+		// Look it up by our own unique reference and require the same amount.
+		st, err := c.CheckStatus(ctx, cred, InvoiceRef{SupplierReference: req.SupplierReference})
+		if err != nil {
+			return CreateInvoiceResult{}, err
+		}
+		if st.HasAmount && st.Amount.Minor() != req.Amount.Minor() {
+			return CreateInvoiceResult{}, &Error{Code: CodeUnexpected, Status: r.status}
+		}
+		res.InvoiceID = st.InvoiceID
+		res.Reused = true
 	}
 	return res, nil
 }
@@ -215,6 +227,11 @@ func (c *httpClient) CheckStatus(ctx context.Context, cred Credentials, ref Invo
 	res := StatusResult{InvoiceID: jsonString(r.body["invoice_id"]), Status: InvoiceStatus(strings.ToLower(jsonString(r.body["status"])))}
 	_ = json.Unmarshal(r.body["supplier_reference"], &res.SupplierReference)
 	_ = json.Unmarshal(r.body["redirect_url"], &res.RedirectURL)
+	amount, present, ok := jsonAmount(r.body["amount"])
+	if !ok {
+		return StatusResult{}, &Error{Code: CodeUnexpected, Status: r.status}
+	}
+	res.Amount, res.HasAmount = amount, present
 	if ref.InvoiceID != "" && res.InvoiceID != ref.InvoiceID {
 		// The answer must be about the invoice we asked for.
 		return StatusResult{}, &Error{Code: CodeUnexpected, Status: r.status}
@@ -239,7 +256,7 @@ func (c *httpClient) CancelInvoice(ctx context.Context, cred Credentials, ref In
 }
 
 func (c *httpClient) CheckNumber(ctx context.Context, cred Credentials, mobile string) (bool, error) {
-	r, err := c.authedCall(ctx, cred, call{name: "check_number", path: "/payments/check-number", multipart: true, authed: true,
+	r, err := c.authedCall(ctx, cred, call{name: "check_number", path: "/payments/check-number", authed: true,
 		fields: []Field{{"mobile_number", mobile}}})
 	if err != nil {
 		return false, err
@@ -252,8 +269,8 @@ func (c *httpClient) CheckNumber(ctx context.Context, cred Credentials, mobile s
 }
 
 func (c *httpClient) SignupLink(ctx context.Context, cred Credentials, mobile string) (string, error) {
-	r, err := c.authedCall(ctx, cred, call{name: "send_for_signup", path: "/payments/send-for-signup", multipart: true, authed: true,
-		fields: []Field{{"mobile_number", mobile}}})
+	r, err := c.authedCall(ctx, cred, call{name: "send_for_signup", path: "/payments/send-for-signup", authed: true,
+		fields: []Field{{"mobile_number", mobile}}, alreadyRegisteredIsDistinct: true})
 	if err != nil {
 		return "", err
 	}
@@ -438,6 +455,9 @@ func (c *httpClient) do(ctx context.Context, cred Credentials, cl call, token st
 		if cl.notFoundIsDistinct && status == http.StatusOK {
 			return fail(&Error{Code: CodeNotFound, Status: status})
 		}
+		if cl.alreadyRegisteredIsDistinct && strings.Contains(strings.ToLower(jsonString(parsed["message"])), "already registered") {
+			return reply{}, ErrAlreadyRegistered
+		}
 		return fail(&Error{Code: CodeUnexpected, Status: status})
 	}
 	return reply{status: status, body: parsed}, nil
@@ -450,25 +470,31 @@ func classifyTransportError(err error) Code {
 	return CodeUnavailable
 }
 
+// encodeFields sends one JSON object whose values are all strings, so signed
+// values (for example "1500.00") reach Stryve exactly as they were signed.
 func encodeFields(cl call) (io.Reader, string, error) {
-	if cl.multipart {
-		var buf bytes.Buffer
-		w := multipart.NewWriter(&buf)
-		for _, f := range cl.fields {
-			if err := w.WriteField(f.Name, f.Value); err != nil {
-				return nil, "", err
-			}
-		}
-		if err := w.Close(); err != nil {
-			return nil, "", err
-		}
-		return &buf, w.FormDataContentType(), nil
-	}
-	form := url.Values{}
+	obj := make(map[string]string, len(cl.fields))
 	for _, f := range cl.fields {
-		form.Set(f.Name, f.Value)
+		obj[f.Name] = f.Value
 	}
-	return strings.NewReader(form.Encode()), "application/x-www-form-urlencoded", nil
+	raw, err := json.Marshal(obj)
+	if err != nil {
+		return nil, "", err
+	}
+	return bytes.NewReader(raw), "application/json", nil
+}
+
+// jsonAmount reads an optional decimal amount. present is false when the field
+// is absent or null; ok is false when it is present but not an exact amount.
+func jsonAmount(raw json.RawMessage) (amount money.Amount, present, ok bool) {
+	if len(raw) == 0 || string(raw) == "null" {
+		return money.Zero, false, true
+	}
+	a, err := money.Parse(jsonString(raw))
+	if err != nil {
+		return money.Zero, true, false
+	}
+	return a, true, true
 }
 
 func parseObject(raw []byte) (map[string]json.RawMessage, bool) {

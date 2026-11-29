@@ -10,13 +10,20 @@ import (
 	"time"
 )
 
-func signedSignal(key, idName string) url.Values {
-	v := url.Values{"amount": {"123455"}, "paid": {"1"}, "supplier_reference": {"D24-test"}, "transaction_time": {"20230820144312"}, idName: {"remote-42"}}
-	fields := []string{"paid", idName, "amount", "transaction_time", "supplier_reference"}
-	v.Set("signed_field_names", strings.Join(fields, ","))
+// signedSignal builds a signal exactly as Stryve's supplier-integration docs
+// describe it: amounts in EGP with decimals, the documented field list.
+func signedSignal(key string, kind SignalKind) url.Values {
+	v := url.Values{"amount": {"1234.55"}, "paid": {"1"}, "supplier_reference": {"D24-test"}, "transaction_time": {"20261121120500"}}
+	fields := CallbackSignedFields
+	if kind == SignalReturn {
+		v.Set("stryve_invoice_id", "remote-42")
+		fields = ReturnSignedFields
+	}
+	v.Set("signed_field_names", fields)
 	signTestSignal(v, key)
 	return v
 }
+
 func signTestSignal(v url.Values, key string) {
 	var pairs []string
 	for _, f := range strings.Split(v.Get("signed_field_names"), ",") {
@@ -26,47 +33,61 @@ func signTestSignal(v url.Values, key string) {
 	mac.Write([]byte(strings.Join(pairs, ",")))
 	v.Set("signature", base64.StdEncoding.EncodeToString(mac.Sum(nil)))
 }
-func TestVerifySignalRequiredFieldsOrderAndKeys(t *testing.T) {
+
+func TestVerifySignalDocumentedFieldLists(t *testing.T) {
 	now := time.Date(2026, 11, 29, 0, 0, 0, 0, time.UTC)
-	for _, id := range []string{"stryve_reference", "stryve_invoice_id"} {
-		v := signedSignal("secret", id)
-		encoded, err := url.ParseQuery(v.Encode())
+	keys := []SignalKey{{Secret: "secret"}}
+	for _, kind := range []SignalKind{SignalReturn, SignalCallback} {
+		v := signedSignal("secret", kind)
+		encoded, err := url.ParseQuery(v.Encode()) // commas and base64 decoded once
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := VerifySignal([]SignalKey{{Secret: "secret"}}, encoded, now); err != nil {
-			t.Fatal(err)
+		if err := VerifySignal(kind, keys, encoded, now); err != nil {
+			t.Fatalf("%s: %v", kind, err)
 		}
-		for _, field := range []string{"amount", "paid", "supplier_reference", "transaction_time", id} {
+		// Any other list, even a superset or a reordering, is refused.
+		for _, list := range []string{
+			"paid", "amount,paid,supplier_reference", "transaction_time,amount,paid,supplier_reference",
+			v.Get("signed_field_names") + ",message",
+		} {
 			weak, _ := url.ParseQuery(v.Encode())
-			names := strings.Split(weak.Get("signed_field_names"), ",")
-			var keep []string
-			for _, n := range names {
-				if n != field {
-					keep = append(keep, n)
-				}
-			}
-			weak.Set("signed_field_names", strings.Join(keep, ","))
+			weak.Set("signed_field_names", list)
 			signTestSignal(weak, "secret")
-			if err := VerifySignal([]SignalKey{{Secret: "secret"}}, weak, now); err != ErrWeakSignalFields {
-				t.Fatalf("missing %s: %v", field, err)
+			if err := VerifySignal(kind, keys, weak, now); err != ErrWeakSignalFields {
+				t.Fatalf("%s list %q: %v", kind, list, err)
 			}
 		}
-		v.Set("amount", "1")
-		if VerifySignal([]SignalKey{{Secret: "secret"}}, v, now) == nil {
-			t.Fatal("tamper accepted")
+		tampered, _ := url.ParseQuery(v.Encode())
+		tampered.Set("amount", "1.00")
+		if VerifySignal(kind, keys, tampered, now) == nil {
+			t.Fatalf("%s: tamper accepted", kind)
 		}
 	}
-	v := signedSignal("old", "stryve_invoice_id")
+	// A callback list on a return (no invoice id) is refused, and vice versa.
+	if VerifySignal(SignalReturn, keys, signedSignal("secret", SignalCallback), now) != ErrWeakSignalFields {
+		t.Fatal("callback list accepted as a return")
+	}
+	if VerifySignal(SignalCallback, keys, signedSignal("secret", SignalReturn), now) != ErrWeakSignalFields {
+		t.Fatal("return list accepted as a callback")
+	}
+	if VerifySignal("other", keys, signedSignal("secret", SignalCallback), now) != ErrWeakSignalFields {
+		t.Fatal("unknown kind accepted")
+	}
+}
+
+func TestVerifySignalKeysAndDuplicates(t *testing.T) {
+	now := time.Date(2026, 11, 29, 0, 0, 0, 0, time.UTC)
+	v := signedSignal("old", SignalReturn)
 	expires := now.Add(time.Hour)
-	if err := VerifySignal([]SignalKey{{Secret: "new"}, {Secret: "old", ValidUntil: &expires}}, v, now); err != nil {
+	if err := VerifySignal(SignalReturn, []SignalKey{{Secret: "new"}, {Secret: "old", ValidUntil: &expires}}, v, now); err != nil {
 		t.Fatal(err)
 	}
-	if VerifySignal([]SignalKey{{Secret: "old", ValidUntil: &expires}}, v, expires) == nil {
+	if VerifySignal(SignalReturn, []SignalKey{{Secret: "old", ValidUntil: &expires}}, v, expires) == nil {
 		t.Fatal("expired key accepted")
 	}
-	v.Add("amount", "123455")
-	if VerifySignal([]SignalKey{{Secret: "old"}}, v, now) == nil {
+	v.Add("amount", "1234.55")
+	if VerifySignal(SignalReturn, []SignalKey{{Secret: "old"}}, v, now) == nil {
 		t.Fatal("duplicate value accepted")
 	}
 }

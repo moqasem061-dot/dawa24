@@ -120,11 +120,11 @@ func (s *InvoiceService) cancelRemote(ctx context.Context, work InvoiceWork) (st
 		if err != nil {
 			return "", false, err
 		}
-		adopted, err := adoptInvoice(work.Invoice, answer, s.PayHosts)
+		adopted, err := adoptInvoice(work.Invoice, answer)
 		if err != nil {
 			return "", false, err
 		}
-		remoteID = adopted.InvoiceID
+		remoteID = adopted
 		if answer.Status == stryve.StatusPaid {
 			return remoteID, true, nil
 		}

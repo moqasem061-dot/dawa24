@@ -4,13 +4,12 @@ import (
 	"context"
 	"errors"
 	"net/url"
-	"strconv"
-	"strings"
 	"time"
 
 	"github.com/moqasem061-dot/dawa24/internal/platform/database"
 	"github.com/moqasem061-dot/dawa24/internal/platform/secretbox"
 	"github.com/moqasem061-dot/dawa24/internal/platform/stryve"
+	"github.com/moqasem061-dot/dawa24/internal/shared/money"
 )
 
 type SignalVersion struct {
@@ -53,7 +52,7 @@ func (s *SignalService) Receive(ctx context.Context, target SignalConnection, ow
 	if err != nil {
 		return false, err
 	}
-	signatureErr := stryve.VerifySignal(keys, values, s.Clock.Now())
+	signatureErr := stryve.VerifySignal(stryve.SignalKind(kind), keys, values, s.Clock.Now())
 	record := SignalRecord{Connection: target, Kind: kind, IPHash: ipHash, SignatureOK: signatureErr == nil, Invoice: owned}
 	if signatureErr != nil {
 		record.Outcome = "bad_signature"
@@ -62,8 +61,11 @@ func (s *SignalService) Receive(ctx context.Context, target SignalConnection, ow
 		}
 		record.Enqueue = kind == "return" && owned != nil
 	} else {
-		remote, validID := signedInvoiceID(values)
+		remote, validID := signedInvoiceID(kind, values)
 		reference := values.Get("supplier_reference")
+		if reference == "" || len(reference) > 256 {
+			validID = false
+		}
 		if owned == nil && validID {
 			record.Invoice, err = s.Repo.FindSignalInvoice(ctx, target, reference, remote)
 			if err != nil {
@@ -77,8 +79,9 @@ func (s *SignalService) Receive(ctx context.Context, target SignalConnection, ow
 		} else {
 			record.Outcome = "checked"
 			record.Enqueue = true
-			minor, amountErr := strconv.ParseInt(values.Get("amount"), 10, 64)
-			if amountErr != nil || minor != record.Invoice.Amount.Minor() {
+			// Stryve sends EGP with decimals ("1500.00"), never piastres.
+			signed, amountErr := money.Parse(values.Get("amount"))
+			if amountErr != nil || signed.Minor() != record.Invoice.Amount.Minor() {
 				record.Outcome = "amount_mismatch"
 			}
 		}
@@ -94,20 +97,15 @@ func (s *SignalService) Receive(ctx context.Context, target SignalConnection, ow
 	return signatureErr == nil || kind == "return", nil
 }
 
-func signedInvoiceID(values url.Values) (string, bool) {
-	fields := "," + values.Get("signed_field_names") + ","
-	id := ""
-	for _, name := range []string{"stryve_reference", "stryve_invoice_id"} {
-		if !strings.Contains(fields, ","+name+",") {
-			continue
-		}
-		candidate := values.Get(name)
-		if candidate == "" || len(candidate) > 256 || id != "" && id != candidate {
-			return "", false
-		}
-		id = candidate
+// signedInvoiceID returns the signed Stryve invoice id of a return. A server
+// callback signs none, so it is valid with an empty id and is matched by the
+// signed supplier_reference alone.
+func signedInvoiceID(kind string, values url.Values) (string, bool) {
+	if kind == "callback" {
+		return "", true
 	}
-	return id, id != ""
+	id := values.Get("stryve_invoice_id")
+	return id, id != "" && len(id) <= 256
 }
 
 func (v *Vault) SignalKeys(ctx context.Context, target SignalConnection) ([]stryve.SignalKey, error) {

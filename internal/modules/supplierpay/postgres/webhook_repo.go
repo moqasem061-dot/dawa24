@@ -74,7 +74,10 @@ func (r *WebhookRepository) FindSignalInvoice(ctx context.Context, connection su
 	var work *supplierpay.InvoiceWork
 	err := r.db.InReadTx(database.WithTenant(ctx, connection.OrganizationID), func(ctx context.Context, tx pgx.Tx) error {
 		var err error
-		work, err = scanBuyerInvoice(tx.QueryRow(ctx, `SELECT `+buyerInvoiceColumns+` FROM supplierpay.invoices i WHERE i.connection_id=$1 AND i.supplier_org_id=$2 AND i.supplier_reference=$3 AND i.stryve_invoice_id=$4`, connection.ID, connection.OrganizationID, reference, remote))
+		// Stryve's server callback signs no invoice id (remote == ""): the
+		// reference alone identifies the invoice within this connection. A
+		// return carries a signed id, which must then match too.
+		work, err = scanBuyerInvoice(tx.QueryRow(ctx, `SELECT `+buyerInvoiceColumns+` FROM supplierpay.invoices i WHERE i.connection_id=$1 AND i.supplier_org_id=$2 AND i.supplier_reference=$3 AND ($4='' OR i.stryve_invoice_id=$4)`, connection.ID, connection.OrganizationID, reference, remote))
 		return err
 	})
 	if errors.Is(err, pgx.ErrNoRows) {

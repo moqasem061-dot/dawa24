@@ -183,14 +183,19 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 }
 
 func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
-	_ = r.ParseMultipartForm(1 << 20)
-	if r.MultipartForm == nil {
-		_ = r.ParseForm()
-	}
+	// Stryve's supplier-integration docs: every call is a JSON object.
 	fields := map[string]string{}
-	for k, v := range r.Form {
-		if len(v) > 0 {
-			fields[k] = v[0]
+	if strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
+		var obj map[string]any
+		_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&obj)
+		for k, v := range obj {
+			switch t := v.(type) {
+			case string:
+				fields[k] = t
+			case float64, bool:
+				b, _ := json.Marshal(t)
+				fields[k] = string(b)
+			}
 		}
 	}
 	bearer := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
@@ -310,9 +315,19 @@ func (s *Server) create(w http.ResponseWriter, clientID string, f map[string]str
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	host := s.PayHost
+	if host == "" {
+		host = strings.TrimPrefix(s.URL, "http://")
+	}
+	// Supplier-integration docs: the same supplier_reference returns HTTP 200
+	// with the existing redirect_url (no invoice_id) while payable, else 403.
 	for _, inv := range s.invoices {
 		if inv.ClientID == clientID && inv.SupplierReference == f["supplier_reference"] {
-			writeJSON(w, http.StatusUnprocessableEntity, map[string]any{"success": false, "message": "duplicate reference"})
+			if inv.Status != "pending" && inv.Status != "overdue" {
+				writeJSON(w, http.StatusForbidden, map[string]any{"success": false, "message": "Invoice is not payable"})
+				return
+			}
+			writeJSON(w, http.StatusOK, map[string]any{"success": true, "message": "Invoice already exists", "redirect_url": "https://" + host + "/pay/" + inv.ID})
 			return
 		}
 	}
@@ -322,11 +337,7 @@ func (s *Server) create(w http.ResponseWriter, clientID string, f map[string]str
 		ID: id, SupplierReference: f["supplier_reference"], Amount: f["amount"], Status: "pending",
 		ClientID: clientID, ReturnURL: f["return_url"], Description: f["description"],
 	}
-	host := s.PayHost
-	if host == "" {
-		host = strings.TrimPrefix(s.URL, "http://")
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"success": true, "invoice_id": id, "redirect_url": "https://" + host + "/pay/" + id})
+	writeJSON(w, http.StatusCreated, map[string]any{"success": true, "message": "Invoice created successfully", "invoice_id": id, "amount": f["amount"], "redirect_url": "https://" + host + "/pay/" + id})
 }
 
 func (s *Server) find(clientID string, f map[string]string) *Invoice {
@@ -360,7 +371,7 @@ func (s *Server) check(w http.ResponseWriter, clientID string, f map[string]stri
 		writeJSON(w, s.NotFoundStatus, map[string]any{"success": false, "message": "Invoice not found"})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"success": true, "invoice_id": inv.ID, "status": inv.Status})
+	writeJSON(w, http.StatusOK, map[string]any{"success": true, "message": "Invoice found", "invoice_id": inv.ID, "amount": inv.Amount, "status": inv.Status})
 }
 
 func (s *Server) cancel(w http.ResponseWriter, clientID string, f map[string]string) {

@@ -2,6 +2,19 @@
 
 105 of 107 tasks done. T090, T099-T103, T105, T107 were verified/completed this run (most code already existed; tests pass, docs/supplierpay.md refreshed, branch security review written: no Critical/High). **T104 (browser check) is not done** - no browser run was made; **T106 is blocked** on Stryve test credentials. Details and pre-existing unrelated failures: quickstart.md "Results - final run" and tmp/plan/implement_final_report.md. Keep the runtime flag off until T104/T106 and the go-live checklist are finished.
 
+## Aligned with Stryve's supplier-integration docs — 2026-11-29 (latest)
+
+Stryve published `https://portal-staging.getstryve.app/docs/supplier-integration`; it
+supersedes the Bruno export and PDF. Fixed to match it (see contracts/stryve-outbound.md
+header): `STRYVE_BASE_URL` must end in `/api/v1`; JSON request bodies; UTC timestamps;
+exact signed-field lists (callback signs 4 fields with no invoice id, return signs 5 with
+`stryve_invoice_id`); signal amounts parsed as EGP decimals (previously read as piastres,
+which flagged every valid signal); all documented invoice statuses handled without the
+one-minute retry; check-status `amount` verified; create retry reuses the existing
+invoice by `supplier_reference`; signup "already registered" handled. Stryve, supplierpay,
+ERP, CLI/worker and gate suites pass. Still open: T104 browser CSP check, T106 E2E against
+Stryve staging, rate-limit scope and production URL from Stryve.
+
 ## Continuation update — US6/US7 complete, US8 started
 
 Admin Stryve oversight and payment-method administration are implemented and verified. T080–T088 are complete. Admin operations audit switch/suspension/check requests; the safe overview includes filters, pending replacements, refunds and failures. Payment methods now validate providers, audit before/after, archive used rows, protect integrated methods, and render separate Manual/Integrated groups with bilingual controls. Checkout renders and accepts the same available rows, including wallet/COD. Delivery or electronic method alone no longer implies payment settled. Assistant payment enums include all states.

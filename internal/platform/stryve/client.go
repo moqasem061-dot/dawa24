@@ -113,10 +113,36 @@ func priorityFrom(ctx context.Context) Priority {
 // InvoiceStatus is the status Stryve reports for an invoice.
 type InvoiceStatus string
 
+// Statuses from Stryve's supplier-integration docs. Only StatusPaid means paid.
 const (
-	StatusPaid    InvoiceStatus = "paid"
-	StatusPending InvoiceStatus = "pending"
+	StatusPaid              InvoiceStatus = "paid"
+	StatusPending           InvoiceStatus = "pending"
+	StatusOverdue           InvoiceStatus = "overdue"
+	StatusProcessing        InvoiceStatus = "processing"
+	StatusWaitingSettlement InvoiceStatus = "waiting_settlement"
+	StatusPartiallyPaid     InvoiceStatus = "partially_paid"
+	StatusRejected          InvoiceStatus = "rejected"
+	StatusCancelled         InvoiceStatus = "cancelled"
 )
+
+// Known reports whether s is a status Stryve documents.
+func (s InvoiceStatus) Known() bool {
+	switch s {
+	case StatusPaid, StatusPending, StatusOverdue, StatusProcessing, StatusWaitingSettlement,
+		StatusPartiallyPaid, StatusRejected, StatusCancelled:
+		return true
+	}
+	return false
+}
+
+// Payable reports whether the buyer may still pay an invoice in status s.
+func (s InvoiceStatus) Payable() bool {
+	return s == StatusPending || s == StatusOverdue || s == StatusPartiallyPaid
+}
+
+// ErrAlreadyRegistered is returned by SignupLink when Stryve says the number
+// already has an account.
+var ErrAlreadyRegistered = errors.New("stryve: number already registered")
 
 // CreateInvoiceRequest is the input of CreateInvoice. The mobile number is
 // deliberately absent: the invoice is created at acceptance, before the buyer's
@@ -132,6 +158,9 @@ type CreateInvoiceRequest struct {
 type CreateInvoiceResult struct {
 	InvoiceID   string
 	RedirectURL string
+	// Reused is true when Stryve returned an existing payable invoice for the
+	// same supplier_reference (a retry after an uncertain create).
+	Reused bool
 }
 
 // InvoiceRef identifies an invoice for status or cancel calls. InvoiceID is
@@ -148,6 +177,10 @@ type StatusResult struct {
 	Status            InvoiceStatus
 	SupplierReference string
 	RedirectURL       string
+	// Amount is Stryve's invoice amount when the answer carries one. Callers
+	// compare it with their own amount; HasAmount is false when absent.
+	Amount    money.Amount
+	HasAmount bool
 }
 
 // CancelResult is Stryve's answer to cancel. Only Success is documented; the

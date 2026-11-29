@@ -40,15 +40,9 @@ func (s *InvoiceService) createRemote(ctx context.Context, args queue.SupplierPa
 	if err != nil {
 		return stryve.CreateInvoiceResult{}, err
 	}
-	if work.CreateAttempts > 1 {
-		res, err := s.Client.CheckStatus(ctx, cred, stryve.InvoiceRef{SupplierReference: work.SupplierReference})
-		if err == nil {
-			return adoptInvoice(work.Invoice, res, s.PayHosts)
-		}
-		if stryve.CodeOf(err) != stryve.CodeNotFound {
-			return stryve.CreateInvoiceResult{}, err
-		}
-	}
+	// A retry resends the same supplier_reference: Stryve returns the existing
+	// payable invoice instead of creating a second one (supplier-integration
+	// docs), and the client confirms its id and amount by that reference.
 	remote, err := s.Client.CreateInvoice(ctx, cred, stryve.CreateInvoiceRequest{
 		SupplierReference: work.SupplierReference, Amount: work.Amount, Description: work.ShipmentNumber, ReturnURL: returnURL})
 	if err != nil {
