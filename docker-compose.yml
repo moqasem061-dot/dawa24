@@ -5,6 +5,12 @@
 # seeds reference data, creates the Super Admin account, and routes HTTPS traffic 
 # through Traefik with automated Let's Encrypt SSL.
 # =============================================================================
+# Required variables (APP_DATABASE_URL, MIGRATE_DATABASE_URL, DB_APP_PASSWORD,
+# SESSION_SECRET, REDIS_PASSWORD) are NOT enforced by compose: a first deploy from
+# Hostinger Docker Manager has no variables yet and must still create the project.
+# They are enforced at runtime instead: migrate, server and worker refuse to start
+# with a missing database URL or session secret, and redis refuses an empty password.
+# =============================================================================
 
 services:
   migrate:
@@ -21,9 +27,9 @@ services:
       - APP_ENV=${APP_ENV:-prod}
       # Migrations run as the schema owner, from MIGRATE_DATABASE_URL only.
       # The owner credential is never given to the server or worker.
-      - DATABASE_URL=${MIGRATE_DATABASE_URL:?Set MIGRATE_DATABASE_URL to the schema-owner connection (see docs/security/SECURITY_DATABASE_AND_SECRETS.md)}
+      - DATABASE_URL=${MIGRATE_DATABASE_URL:-}
       # migrate sets the dawa24_app password from this (see cmd/cli/app_role.go).
-      - DB_APP_PASSWORD=${DB_APP_PASSWORD:?Set DB_APP_PASSWORD (at least 24 random characters)}
+      - DB_APP_PASSWORD=${DB_APP_PASSWORD:-}
       - DATA_DIR=/app/data
       - ADMIN_EMAIL=${ADMIN_EMAIL:-admin@dawa24.net}
       - ADMIN_PASSWORD=${ADMIN_PASSWORD:-}
@@ -59,14 +65,14 @@ services:
       # The server and worker connect as the least-privilege dawa24_app role only.
       # They refuse to start on a superuser, BYPASSRLS or table-owner connection
       # (DB_REQUIRE_RLS defaults to true in production).
-      - DATABASE_URL=${APP_DATABASE_URL:?Set APP_DATABASE_URL to the dawa24_app connection, never the owner or a superuser}
+      - DATABASE_URL=${APP_DATABASE_URL:-}
       - DB_REQUIRE_RLS=${DB_REQUIRE_RLS:-true}
-      - REDIS_URL=redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD}@redis:6379/0
+      - REDIS_URL=redis://:${REDIS_PASSWORD:-}@redis:6379/0
       - DB_MAX_CONNS=${DB_MAX_CONNS:-25}
       - DB_MIN_CONNS=${DB_MIN_CONNS:-2}
       - DB_STATEMENT_TIMEOUT=30s
       - DATA_DIR=/app/data
-      - SESSION_SECRET=${SESSION_SECRET:?Set SESSION_SECRET (64 hex characters)}
+      - SESSION_SECRET=${SESSION_SECRET:-}
       - SESSION_COOKIE_NAME=${SESSION_COOKIE_NAME:-dawa24_session}
       - SESSION_TTL=720h
       - SESSION_SECURE=true
@@ -163,14 +169,14 @@ services:
       # The server and worker connect as the least-privilege dawa24_app role only.
       # They refuse to start on a superuser, BYPASSRLS or table-owner connection
       # (DB_REQUIRE_RLS defaults to true in production).
-      - DATABASE_URL=${APP_DATABASE_URL:?Set APP_DATABASE_URL to the dawa24_app connection, never the owner or a superuser}
+      - DATABASE_URL=${APP_DATABASE_URL:-}
       - DB_REQUIRE_RLS=${DB_REQUIRE_RLS:-true}
-      - REDIS_URL=redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD}@redis:6379/0
+      - REDIS_URL=redis://:${REDIS_PASSWORD:-}@redis:6379/0
       - DB_MAX_CONNS=${DB_MAX_CONNS:-25}
       - DB_MIN_CONNS=${DB_MIN_CONNS:-2}
       - DB_STATEMENT_TIMEOUT=30s
       - DATA_DIR=/app/data
-      - SESSION_SECRET=${SESSION_SECRET:?Set SESSION_SECRET (64 hex characters)}
+      - SESSION_SECRET=${SESSION_SECRET:-}
       - GOMEMLIMIT=700MiB
       - GOMAXPROCS=1
       - WORKER_IMPORTS=2
@@ -227,7 +233,12 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
-    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?Set REDIS_PASSWORD}", "--maxmemory", "512mb", "--maxmemory-policy", "allkeys-lru"]
+    # The password is checked inside the container, not by compose, so a first deploy
+    # without variables still creates the project (Hostinger sets variables only after).
+    # Redis refuses to start without a password; it never runs open.
+    environment:
+      - REDIS_PASSWORD=${REDIS_PASSWORD:-}
+    command: ["sh", "-c", "if [ -z \"$$REDIS_PASSWORD\" ]; then echo 'REDIS_PASSWORD is not set' >&2; exit 1; fi; exec redis-server --requirepass \"$$REDIS_PASSWORD\" --maxmemory 512mb --maxmemory-policy allkeys-lru"]
     expose:
       - "6379"
     volumes:
