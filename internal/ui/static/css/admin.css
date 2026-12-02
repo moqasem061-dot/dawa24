@@ -766,8 +766,8 @@
      row that carries a tint and a dot. The dot is repeated inside the row
      because a background alone disappears behind a striped or hovered row. */
   .inbox-row.is-unread {
-    background: color-mix(in srgb, var(--brand) 5%, transparent);
   }
+  @supports (color: color-mix(in srgb, red, red)) { .inbox-row.is-unread { background: color-mix(in srgb, var(--brand) 5%, transparent); } }
 
   .inbox-row.is-unread .inbox-preview {
     color: var(--text-primary);

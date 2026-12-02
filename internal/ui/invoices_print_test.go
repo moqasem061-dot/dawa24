@@ -151,7 +151,7 @@ func TestInvoicePrintAndVendorInvoicesPages(t *testing.T) {
 		}
 		rendered := sb.String()
 
-		expectedDisclaimer := "Dawa24 منصة وسيطة ولا تتحمل أي مسؤولية عن البيع أو التسليم أو الاستلام أو التحصيل أو السداد بين العميل والمورد، وتظل المسؤولية كاملة على أطراف المعاملة، كلٌ حسب التزامه القانوني والتعاقدي."
+		expectedDisclaimer := "تُصدر هذه الفاتورة/أمر الشراء من خلال منصة Dawa24 بصفتها منصة إلكترونية وسيطة"
 		if !strings.Contains(rendered, expectedDisclaimer) {
 			t.Errorf("expected rendered invoice to contain required legal disclaimer")
 		}

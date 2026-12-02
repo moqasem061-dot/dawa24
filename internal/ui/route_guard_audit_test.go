@@ -17,6 +17,11 @@ import (
 // Adding an entry here is a decision, not a formality: say why the route needs
 // no permission.
 var routesWithoutPermissionGate = map[string]string{
+	// Stryve calls these, not a signed-in user. Each carries a per-invoice or
+	// per-supplier token and an HMAC signature that the handler verifies.
+	"GET /payments/stryve/return/{token}":    "Stryve return redirect; token and signature checked in the handler",
+	"POST /webhooks/stryve/{callback_token}": "Stryve callback; token and signature checked in the handler",
+
 	// Redirects to a page that is itself gated.
 	"GET /vendor/session":         "301 to /vendor/sessions, which is gated",
 	"GET /vendor/notifications":   "301 to /notifications, which is gated",

@@ -242,8 +242,8 @@ templ publicFooter(site *platformadmin.SiteSettings, langOpt ...string) {
 							@components.IconLinkedIn("icon-xs")
 						</a>
 					}
-					if site.SocialLinks["whatsapp"] != "" {
-						<a href={ templ.SafeURL("https://wa.me/" + site.SocialLinks["whatsapp"]) } target="_blank" rel="noopener" class="footer-social-btn" title="WhatsApp">
+					if whatsAppLink(site.SocialLinks["whatsapp"]) != "" {
+						<a href={ templ.SafeURL(whatsAppLink(site.SocialLinks["whatsapp"])) } target="_blank" rel="noopener" class="footer-social-btn" title="WhatsApp">
 							@components.IconWhatsApp("icon-xs")
 						</a>
 					}

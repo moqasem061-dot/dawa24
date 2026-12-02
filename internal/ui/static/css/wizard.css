@@ -89,8 +89,9 @@
 	border-color: var(--primary);
 	background: var(--primary-subtle);
 	color: var(--primary);
-	box-shadow: 0 0 0 3px var(--primary-subtle); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 20%, transparent);
+	box-shadow: 0 0 0 3px var(--primary-subtle);
 }
+@supports (color: color-mix(in srgb, red, red)) { .wiz-node.is-active .wiz-bubble { box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 20%, transparent); } }
 .wiz-node.is-done .wiz-bubble {
 	border-color: var(--success);
 	background: var(--success-subtle);
@@ -151,10 +152,11 @@
 .wiz-drop.is-over,
 .wiz-drop.is-dragover {
 	border-color: var(--primary);
-	background: var(--primary)); background: color-mix(in srgb, var(--primary) 5%, var(--bg-surface-raised));
-	box-shadow: 0 0 0 4px var(--primary-subtle); box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 14%, transparent);
+	background: var(--primary-subtle);
+	box-shadow: 0 0 0 4px var(--primary-subtle);
 	transform: translateY(-2px);
 }
+@supports (color: color-mix(in srgb, red, red)) { .wiz-drop:hover, .wiz-drop.is-over, .wiz-drop.is-dragover { background: color-mix(in srgb, var(--primary) 5%, var(--bg-surface-raised)); box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 14%, transparent); } }
 .wiz-drop input[type="file"] {
 	position: absolute;
 	inset: 0;
@@ -245,9 +247,10 @@
 .wiz-choice:hover .wiz-choice-body { border-color: var(--primary); transform: translateY(-2px); }
 .wiz-choice input:checked + .wiz-choice-body {
 	border-color: var(--primary);
-	background: var(--primary)); background: color-mix(in srgb, var(--primary) 7%, var(--bg-surface-raised));
-	box-shadow: 0 0 0 3px var(--primary-subtle); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent);
+	background: var(--primary-subtle);
+	box-shadow: 0 0 0 3px var(--primary-subtle);
 }
+@supports (color: color-mix(in srgb, red, red)) { .wiz-choice input:checked + .wiz-choice-body { background: color-mix(in srgb, var(--primary) 7%, var(--bg-surface-raised)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent); } }
 .wiz-choice input:focus-visible + .wiz-choice-body { outline: 2px solid var(--border-focus); outline-offset: 2px; }
 .wiz-choice-icon { font-size: 1.4rem; line-height: 1.2; flex: 0 0 auto; }
 .wiz-choice-title { font-size: var(--text-sm); font-weight: 800; margin: 0 0 0.2rem; color: var(--text-primary); }
@@ -489,7 +492,8 @@
 .wiz-phase.is-done { color: var(--success); }
 .wiz-phase.is-done .wiz-phase-dot { background: var(--success); }
 .wiz-phase.is-active { color: var(--text-primary); font-weight: 700; }
-.wiz-phase.is-active .wiz-phase-dot { background: var(--primary); box-shadow: 0 0 0 3px var(--primary-subtle); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 25%, transparent); }
+.wiz-phase.is-active .wiz-phase-dot { background: var(--primary); box-shadow: 0 0 0 3px var(--primary-subtle); }
+@supports (color: color-mix(in srgb, red, red)) { .wiz-phase.is-active .wiz-phase-dot { box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 25%, transparent); } }
 
 @media (prefers-reduced-motion: reduce) {
 	.wiz-progress-fill { transition: none; }
@@ -531,12 +535,14 @@
 }
 .import-banner--ok {
 	border-inline-start: 5px solid var(--success);
-	background: var(--success)); background: color-mix(in srgb, var(--success) 5%, var(--bg-surface-raised));
+	background: var(--success-subtle);
 }
+@supports (color: color-mix(in srgb, red, red)) { .import-banner--ok { background: color-mix(in srgb, var(--success) 5%, var(--bg-surface-raised)); } }
 .import-banner--error {
 	border-inline-start: 5px solid var(--danger);
-	background: var(--danger)); background: color-mix(in srgb, var(--danger) 5%, var(--bg-surface-raised));
+	background: var(--danger-subtle);
 }
+@supports (color: color-mix(in srgb, red, red)) { .import-banner--error { background: color-mix(in srgb, var(--danger) 5%, var(--bg-surface-raised)); } }
 .import-banner-title { font-size: var(--text-lg); font-weight: 800; margin: 0 0 0.35rem; color: var(--text-primary); }
 .import-banner-text { font-size: var(--text-sm); color: var(--text-secondary); margin: 0; line-height: var(--leading-normal); }
 .import-banner-detail {

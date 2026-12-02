@@ -85,7 +85,7 @@
 }
 .so-progress-failed-detail { margin: 0.5rem 0 0 0; font-size: 0.88rem; }
 
-                                                                               
+
 .so-mapping-page,
 .so-results-page{
   width: min(100% - 2rem, 86.25rem);
@@ -852,10 +852,11 @@
 
 .wiz-chip .badge {
   padding: 0.15rem 0.45rem;
-  background: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent);
+  background: var(--text);
   border-radius: var(--radius-full);
   font-size: var(--text-xs);
 }
+@supports (color: color-mix(in srgb, red, red)) { .wiz-chip .badge { background: color-mix(in srgb, var(--text) 8%, transparent); } }
 
 @media (max-width: 768px) {
   .so-mapping-page,

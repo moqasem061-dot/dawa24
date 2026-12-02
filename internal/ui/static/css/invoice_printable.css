@@ -278,10 +278,12 @@
 					padding-top: 0.75rem;
 					margin-top: 0.75rem;
 					text-align: center;
-					font-size: 0.75rem;
+					font-size: 0.65rem;
 					color: #64748b;
 					line-height: 1.5;
 				}
+				.legal-disclaimer-box p { margin: 0 0 0.25rem; text-align: justify; }
+				.legal-disclaimer-box .legal-disclaimer-title { text-align: center; }
 
 				/* Print Styles (Pixel-perfect A4 Output) */
 				@media print {

@@ -32,6 +32,11 @@ import (
 // sidebarExceptions are items whose destination is deliberately not gated on
 // the permission that reveals them. Each is a decision; say why.
 var sidebarExceptions = map[string]string{
+	// Registered only when supplier payments are wired (cmd/server); the test
+	// router has no Stryve services, so the route is absent rather than gated;
+	// admin_routes_stryve.go puts it behind supplierpay.PermAdmin.
+	"admin stryve_payments": "/admin/payments/stryve exists only with Stryve services wired",
+
 	// Public marketplace pages. A signed-out visitor may browse them, so they
 	// carry no permission gate and the sidebar's copy of the link cannot hide
 	// them. The sidebar points at the gated /customer/* copies wherever one
