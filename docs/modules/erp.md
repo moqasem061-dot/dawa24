@@ -242,6 +242,8 @@ Permissions are unchanged; the switch is independent of them. Keys, integrations
 
 `GET /products/sync/{syncId}` now has a `results` block (`linked`, `needsReview`, `failed`: the first 100 rows of each, plus `count`, `more` and `next`), and each item row (also from `/items`) carries `linked`, `dawa24VariantId` and `productName` ({ar,en} or null). `/items?state=linked` returns created, updated and unchanged together; an unknown `state` is `422 ERP_VALIDATION` (`fields: ["state"]`). Documented in `openapi.yaml`, `docs/erp-api/index.html` and the Postman collection (regenerated with `docs/erp-api/oas2postman.py`).
 
+Each sync item row also carries `product` (2026-12-09, asked for by Orgasoft): the linked product's `nameAr`, `nameEn`, `company` (falls back to `manufacturing_companies`), `barcode` and `sku` (variant first, then product), `scientificName`, `activeIngredient`, `dosageForm`, `concentration`, `unit` and `category` ({ar,en}). A field with no catalog value is null; the whole block is null when the item is not linked.
+
 ## Stryve payment changes (2026-11-29)
 
 Migration270 adds `order_imports.payment_changed_at`. Supplierpay calls a composition adapter inside its status-transition transaction; the ERP repository marks only the matching supplier sales shipment and buyer purchase order. The existing feed state expression compares the marker with the acknowledgement time, so a payment-only change appears under `state=changed` until acknowledged again. A real Postgres test covers both directions. The additive payment response object is pending an owner decision on multi-supplier purchase orders; no new wire shape is enabled yet.

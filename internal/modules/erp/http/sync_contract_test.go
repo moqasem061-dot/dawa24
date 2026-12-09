@@ -63,7 +63,7 @@ func TestSyncItemsMatchContract(t *testing.T) {
 	}
 	for _, raw := range items {
 		item, _ := raw.(map[string]any)
-		if got, want := keysOf(item), "code,dawa24VariantId,externalProductCode,linked,message,position,productName,state"; got != want {
+		if got, want := keysOf(item), "code,dawa24VariantId,externalProductCode,linked,message,position,product,productName,state"; got != want {
 			t.Fatalf("item keys = %s, want %s", got, want)
 		}
 	}

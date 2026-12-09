@@ -3,6 +3,7 @@ package http
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 
 	"github.com/moqasem061-dot/dawa24/internal/modules/erp"
 )
@@ -32,11 +33,48 @@ func syncItemRows(items []erp.SyncItemRow) []map[string]any {
 			"linked":              erp.IsLinkedState(item.State),
 			"dawa24VariantId":     variantID,
 			"productName":         productName,
+			"product":             linkedProduct(item),
 			"code":                code,
 			"message":             message,
 		})
 	}
 	return out
+}
+
+// linkedProduct is the `product` block: the details of the Dawa24 product a
+// code is linked to, each field null when the catalog has no value. The whole
+// block is null when the item is not linked.
+func linkedProduct(item erp.SyncItemRow) any {
+	if item.Product == nil {
+		return nil
+	}
+	p := item.Product
+	name := decodeProductName(item.ProductName)
+	var category any
+	if c := decodeProductName(p.Category); c != nil {
+		category = c
+	}
+	return map[string]any{
+		"nameAr":           orNull(name["ar"]),
+		"nameEn":           orNull(name["en"]),
+		"company":          orNull(p.Company),
+		"barcode":          orNull(p.Barcode),
+		"sku":              orNull(p.SKU),
+		"scientificName":   orNull(p.ScientificName),
+		"activeIngredient": orNull(p.ActiveIngredient),
+		"dosageForm":       orNull(p.DosageForm),
+		"concentration":    orNull(p.Concentration),
+		"unit":             orNull(p.Unit),
+		"category":         category,
+	}
+}
+
+// orNull trims s and returns nil for an empty value.
+func orNull(s string) any {
+	if s = strings.TrimSpace(s); s == "" {
+		return nil
+	}
+	return s
 }
 
 // decodeProductName reads the {ar,en} name; nil when absent or unreadable.

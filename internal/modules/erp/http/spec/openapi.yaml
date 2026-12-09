@@ -193,6 +193,18 @@ paths:
                           linked: true
                           dawa24VariantId: 91530
                           productName: { ar: "بانادول اكسترا 24 قرص", en: "Panadol Extra 24 tablets" }
+                          product:
+                            nameAr: "بانادول اكسترا 24 قرص"
+                            nameEn: Panadol Extra 24 tablets
+                            company: GSK
+                            barcode: "6221024000123"
+                            sku: "100245"
+                            scientificName: Paracetamol + Caffeine
+                            activeIngredient: Paracetamol 500mg, Caffeine 65mg
+                            dosageForm: Tablet
+                            concentration: 500mg/65mg
+                            unit: علبة
+                            category: { ar: "مسكنات", en: "Pain relief" }
                           code: null
                           message: null
                       more: false
@@ -206,6 +218,7 @@ paths:
                           linked: false
                           dawa24VariantId: null
                           productName: null
+                          product: null
                           code: ERP_ITEM_MATCH_REVIEW
                           message: { ar: "الصنف يحتاج مراجعة المورد لتحديد المنتج الصحيح.", en: "The item needs the supplier to pick the right product." }
                       more: false
@@ -221,7 +234,7 @@ paths:
       tags: [Products]
       operationId: getSyncItems
       summary: Per-item results of a sync
-      description: "Scope: `erp.products.sync`. Every product of the batch, in the order sent. Each row says whether it is `linked` to a Dawa24 product and which one (`dawa24VariantId`, `productName`). `state=linked` returns created, updated and unchanged rows together. An unknown `state` is refused with `ERP_VALIDATION` (`details.fields` is `[state]`)."
+      description: "Scope: `erp.products.sync`. Every product of the batch, in the order sent. Each row carries the `externalProductCode` you sent and says whether it is `linked` to a Dawa24 product and which one (`dawa24VariantId`, `productName`, and `product` with the Arabic and English names, company, barcode and the other catalog details). `state=linked` returns created, updated and unchanged rows together. An unknown `state` is refused with `ERP_VALIDATION` (`details.fields` is `[state]`)."
       parameters:
         - { $ref: "#/components/parameters/SyncId" }
         - { name: state, in: query, schema: { type: string, enum: [pending, created, updated, unchanged, needs_review, failed, linked] }, description: "linked = created, updated and unchanged together." }
@@ -237,13 +250,22 @@ paths:
                 status: ok
                 requestId: 1e8d4f7a90b24c31
                 data:
-                  - { position: 0, externalProductCode: "100245", state: created, linked: true, dawa24VariantId: 91530, productName: { ar: "بانادول اكسترا 24 قرص", en: "Panadol Extra 24 tablets" }, code: null, message: null }
+                  - position: 0
+                    externalProductCode: "100245"
+                    state: created
+                    linked: true
+                    dawa24VariantId: 91530
+                    productName: { ar: "بانادول اكسترا 24 قرص", en: "Panadol Extra 24 tablets" }
+                    product: { nameAr: "بانادول اكسترا 24 قرص", nameEn: Panadol Extra 24 tablets, company: GSK, barcode: "6221024000123", sku: "100245", scientificName: Paracetamol + Caffeine, activeIngredient: "Paracetamol 500mg, Caffeine 65mg", dosageForm: Tablet, concentration: 500mg/65mg, unit: علبة, category: { ar: "مسكنات", en: "Pain relief" } }
+                    code: null
+                    message: null
                   - position: 1
                     externalProductCode: "100311"
                     state: needs_review
                     linked: false
                     dawa24VariantId: null
                     productName: null
+                    product: null
                     code: ERP_ITEM_MATCH_REVIEW
                     message: { ar: "الصنف يحتاج مراجعة المورد لتحديد المنتج الصحيح.", en: "The item needs the supplier to pick the right product." }
                 page: { nextCursor: null, limit: 1000 }
@@ -802,6 +824,23 @@ components:
         linked: { type: boolean, description: "True when state is created, updated or unchanged." }
         dawa24VariantId: { type: [integer, "null"], description: "The Dawa24 product variant this code is linked to. Null when not linked." }
         productName: { oneOf: [{ $ref: "#/components/schemas/MultiLang" }, { type: "null" }], description: "That product's name. Null when not linked." }
+        product:
+          description: "The details Dawa24 holds for the linked product. Null when not linked; each field is null when the catalog has no value."
+          oneOf:
+            - type: object
+              properties:
+                nameAr: { type: [string, "null"] }
+                nameEn: { type: [string, "null"] }
+                company: { type: [string, "null"], description: "Manufacturer." }
+                barcode: { type: [string, "null"] }
+                sku: { type: [string, "null"] }
+                scientificName: { type: [string, "null"] }
+                activeIngredient: { type: [string, "null"] }
+                dosageForm: { type: [string, "null"] }
+                concentration: { type: [string, "null"] }
+                unit: { type: [string, "null"] }
+                category: { oneOf: [{ $ref: "#/components/schemas/MultiLang" }, { type: "null" }] }
+            - { type: "null" }
         code: { type: [string, "null"] }
         message: { oneOf: [{ $ref: "#/components/schemas/MultiLang" }, { type: "null" }] }
     SyncItemsResponse:

@@ -31,10 +31,18 @@ func (r *Repository) ListSyncItems(ctx context.Context, orgID, batchID, afterID 
 	}
 	var out []erp.SyncItemRow
 	err := r.db.InReadTx(database.WithTenant(ctx, orgID), func(ctx context.Context, tx pgx.Tx) error {
-		cursor, err := tx.Query(ctx, `SELECT `+syncItemColumns+`, p.name
+		cursor, err := tx.Query(ctx, `SELECT `+syncItemColumns+`, p.name, p.id IS NOT NULL,
+				COALESCE(NULLIF(v.barcode, ''), p.barcode, ''),
+				COALESCE(NULLIF(v.sku, ''), p.sku, ''),
+				COALESCE(NULLIF(p.company, ''), p.manufacturing_companies, ''),
+				COALESCE(p.scientific_name, ''), COALESCE(p.active, ''),
+				COALESCE(p.dosage_form, ''), COALESCE(p.concentration, ''),
+				COALESCE(NULLIF(v.unit, ''), p.unit, ''),
+				c.name
 			FROM erp.sync_items s
 			LEFT JOIN catalog.product_variants v ON v.id = s.variant_id AND v.organization_id = s.organization_id
 			LEFT JOIN catalog.products p ON p.id = v.product_id AND p.organization_id = s.organization_id
+			LEFT JOIN catalog.categories c ON c.id = p.category_id AND c.deleted_at IS NULL
 			WHERE s.organization_id = $1 AND s.batch_id = $2 AND ($3 = 0 OR s.id > $3)
 			  AND ($4 = '' OR s.state = $4
 			       OR ($4 = 'linked' AND s.state IN ('created','updated','unchanged')))
@@ -45,8 +53,14 @@ func (r *Repository) ListSyncItems(ctx context.Context, orgID, batchID, afterID 
 		defer cursor.Close()
 		for cursor.Next() {
 			var item erp.SyncItemRow
-			if err := cursor.Scan(&item.ID, &item.OrganizationID, &item.BatchID, &item.Position, &item.ChunkNo, &item.ExternalCode, &item.Payload, &item.State, &item.Code, &item.Message, &item.VariantID, &item.ProcessedAt, &item.ProductName); err != nil {
+			var linked bool
+			var p erp.LinkedProduct
+			if err := cursor.Scan(&item.ID, &item.OrganizationID, &item.BatchID, &item.Position, &item.ChunkNo, &item.ExternalCode, &item.Payload, &item.State, &item.Code, &item.Message, &item.VariantID, &item.ProcessedAt, &item.ProductName,
+				&linked, &p.Barcode, &p.SKU, &p.Company, &p.ScientificName, &p.ActiveIngredient, &p.DosageForm, &p.Concentration, &p.Unit, &p.Category); err != nil {
 				return err
+			}
+			if linked {
+				item.Product = &p
 			}
 			out = append(out, item)
 		}

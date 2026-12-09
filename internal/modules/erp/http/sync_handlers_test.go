@@ -65,6 +65,7 @@ type storedItem struct {
 	externalCode string
 	variantID    int64
 	productName  string // JSON {ar,en}; empty when unlinked
+	product      *erp.LinkedProduct
 	state        string
 }
 
@@ -115,6 +116,7 @@ func (r *syncHandlerRepo) ListSyncItems(_ context.Context, orgID, batchID, after
 		if item.productName != "" {
 			row.ProductName = []byte(item.productName)
 		}
+		row.Product = item.product
 		out = append(out, row)
 		if len(out) == limit {
 			break

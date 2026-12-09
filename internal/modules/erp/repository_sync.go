@@ -89,6 +89,23 @@ type SyncItemRow struct {
 	// ProductName is the linked variant's product name (JSON {ar,en}),
 	// loaded only by ListSyncItems; nil when the item is not linked.
 	ProductName []byte
+	// Product holds the linked product's details, loaded only by
+	// ListSyncItems; nil when the item is not linked.
+	Product *LinkedProduct
+}
+
+// LinkedProduct is what Dawa24 knows about the product a code is linked to.
+// Empty strings mean the catalog has no value.
+type LinkedProduct struct {
+	Barcode          string
+	SKU              string
+	Company          string
+	ScientificName   string
+	ActiveIngredient string
+	DosageForm       string
+	Concentration    string
+	Unit             string
+	Category         []byte // JSON {ar,en}; nil when the product has none
 }
 
 // MessageMap decodes the item's bilingual message, empty when none.

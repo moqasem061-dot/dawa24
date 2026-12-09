@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/moqasem061-dot/dawa24/internal/modules/erp"
 )
 
 // seedSync replaces the items of the fixture's first sync with a controlled
@@ -61,7 +63,7 @@ func TestSyncItemsCarryLinkedFields(t *testing.T) {
 		t.Fatalf("items = %d", len(items))
 	}
 	for _, it := range items {
-		if got, want := keysOf(it), "code,dawa24VariantId,externalProductCode,linked,message,position,productName,state"; got != want {
+		if got, want := keysOf(it), "code,dawa24VariantId,externalProductCode,linked,message,position,product,productName,state"; got != want {
 			t.Fatalf("item keys = %s, want %s", got, want)
 		}
 	}
@@ -79,6 +81,38 @@ func TestSyncItemsCarryLinkedFields(t *testing.T) {
 	for _, it := range items[3:] {
 		if it["linked"] != false || it["dawa24VariantId"] != nil || it["productName"] != nil {
 			t.Errorf("unlinked item = %v", it)
+		}
+	}
+}
+
+func TestSyncItemsCarryLinkedProductDetails(t *testing.T) {
+	h := syncHandlerFixture(t)
+	items := mixedItems()
+	items[0].product = &erp.LinkedProduct{Barcode: "6221024000123", SKU: "100245", Company: "GSK", DosageForm: " ", Category: []byte(`{"ar":"مسكنات","en":"Pain relief"}`)}
+	id := seedSync(t, h, items)
+	got := decodeItems(t, h.get("/products/sync/"+id+"/items").Body.Bytes())
+
+	p, ok := got[0]["product"].(map[string]any)
+	if !ok {
+		t.Fatalf("product = %v, want an object", got[0]["product"])
+	}
+	want := map[string]any{"nameAr": "بنادول", "nameEn": "Panadol", "company": "GSK", "barcode": "6221024000123", "sku": "100245"}
+	for k, v := range want {
+		if p[k] != v {
+			t.Errorf("product.%s = %v, want %v", k, p[k], v)
+		}
+	}
+	for _, k := range []string{"scientificName", "activeIngredient", "dosageForm", "concentration", "unit"} {
+		if p[k] != nil {
+			t.Errorf("product.%s = %v, want null when the catalog has no value", k, p[k])
+		}
+	}
+	if c, _ := p["category"].(map[string]any); c["en"] != "Pain relief" {
+		t.Errorf("product.category = %v", p["category"])
+	}
+	for _, it := range got[1:] {
+		if it["product"] != nil {
+			t.Errorf("item %v: product = %v, want null", it["externalProductCode"], it["product"])
 		}
 	}
 }
