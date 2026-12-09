@@ -127,8 +127,13 @@ func TestProcessUnchangedByHashSkipsWriters(t *testing.T) {
 	if len(f.stock.written) != writesAfterFirst/1 { // one stock write per write call
 		t.Errorf("stock writes = %d", len(f.stock.written))
 	}
-	if rows := f.item("U1"); rows.State != "unchanged" {
+	rows := f.item("U1")
+	if rows.State != "unchanged" {
 		t.Errorf("second-run state = %q, want unchanged", rows.State)
+	}
+	// An unchanged row still names the variant it is linked to.
+	if rows.VariantID == nil || *rows.VariantID == 0 {
+		t.Errorf("unchanged row variant = %v, want the linked variant", rows.VariantID)
 	}
 }
 

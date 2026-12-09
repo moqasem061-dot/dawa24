@@ -114,13 +114,15 @@ func (s *Service) resolveItems(ctx context.Context, cc chunkCtx, batchID int64, 
 			unmatched = append(unmatched, i)
 			continue
 		}
+		// The link's variant is recorded for an unchanged row too, so its
+		// result names the product it is linked to; nothing is written for it.
+		row.variantID = link.VariantID
+		row.productID = deref(link.ProductID)
 		hash := row.item.Hash(cc.WarehouseID, cc.BranchID)
 		if link.LastHash == hash {
 			row.state = "unchanged"
 			continue
 		}
-		row.variantID = link.VariantID
-		row.productID = deref(link.ProductID)
 		row.loadedLink = &link
 		row.state = "updated"
 		row.wantWrite = true
