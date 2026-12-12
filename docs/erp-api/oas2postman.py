@@ -20,6 +20,8 @@ ERRORS = {
     "/products/sync/{syncId}": [(404, "Upload not found", "ERP_SYNC_NOT_FOUND", None)],
     "/products/sync/{syncId}/items": [(404, "Upload not found", "ERP_SYNC_NOT_FOUND", None),
                                       (400, "Bad page cursor", "ERP_CURSOR_INVALID", None)],
+    "/products/links": AUTH[1:2] + [(403, "Pharmacy key (suppliers only)", "ERP_CAPABILITY_REQUIRED", None),
+                                    (400, "Bad page cursor", "ERP_CURSOR_INVALID", None)],
     "/orders/sales": AUTH[1:2] + [(400, "Bad page cursor", "ERP_CURSOR_INVALID", None)],
     "/orders/sales/{orderNumber}": [(404, "Order not found", "ERP_ORDER_NOT_FOUND", None)],
     "/orders/sales/ack": [(422, "Invalid data", "ERP_VALIDATION", {"fields": ["orders"]})],
@@ -114,6 +116,18 @@ PLAN = [
          "clear message in Arabic and English. An unknown `state` is refused (422).\n\n"
          "**ماذا يفعل:** يعرض نتيجة كل صنف، ولكل صنف مربوط منتج دواء24 الذي رُبط به. أضف `state=linked` لعرض الأصناف المربوطة فقط، "
          "أو `state=failed` أو `state=needs_review` لعرض المشاكل مع رسالة واضحة بالعربي والإنجليزي. قيمة `state` غير معروفة تُرفض (422)."),
+        ("GET", "/products/links", "4. Your linked products - الأصناف المربوطة",
+         "**What it does:** lists every code of your ERP that is linked to a Dawa24 product, one row per code, with three parts: "
+         "the link (`externalProductCode`, `linkSource`, `taxPercent`, `linkedAt`, `lastSyncedAt`), your `offer` on Dawa24 as it "
+         "stands now (name, SKU, barcode, unit, batch, `publicPrice`, `discount`, `stock` across your warehouses, `expiryDate`, "
+         "`minOrderQty`, `quotaLimit`, `status`, `active`), and the linked `product` with its full details (Arabic and English "
+         "names, company, barcode, SKU, scientific name, active ingredient, dosage form, concentration, unit, category).\n\n"
+         "Codes waiting for review or that failed are not linked and are not here; step 3 lists those. Turn on `code` to get one "
+         "code only. More than one page? Call again with `cursor=` the reply's `page.nextCursor`.\n\n"
+         "**ماذا يفعل:** يعرض كل أكواد أصنافك المربوطة بمنتج في دواء24، صف لكل كود، وفيه: بيانات الربط، وعرضك على دواء24 "
+         "الآن (السعر والخصم والرصيد في مخازنك والصلاحية والحد الأقصى والحالة)، والمنتج المربوط بكامل تفاصيله (الاسم عربي "
+         "وإنجليزي والشركة والباركود والمادة الفعالة والشكل الدوائي والتركيز والوحدة والقسم). الأصناف التي تحتاج مراجعة أو "
+         "فشلت لا تظهر هنا. فعّل `code` لكود واحد، وللصفحة التالية استخدم `page.nextCursor`."),
     ]),
     ("03 Sales orders - طلبات البيع", "Orders that pharmacies placed with you. / الطلبات التي أرسلتها الصيدليات إليك.", [
         ("GET", "/orders/sales", "1. Get new orders - جلب الطلبات الجديدة",

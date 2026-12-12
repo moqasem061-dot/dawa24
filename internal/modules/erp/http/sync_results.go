@@ -41,15 +41,19 @@ func syncItemRows(items []erp.SyncItemRow) []map[string]any {
 	return out
 }
 
-// linkedProduct is the `product` block: the details of the Dawa24 product a
-// code is linked to, each field null when the catalog has no value. The whole
-// block is null when the item is not linked.
+// linkedProduct is the `product` block of a sync item.
 func linkedProduct(item erp.SyncItemRow) any {
-	if item.Product == nil {
+	return productBlock(item.ProductName, item.Product)
+}
+
+// productBlock is the `product` block: the details of the Dawa24 product a
+// code is linked to, each field null when the catalog has no value. The whole
+// block is null when there is no linked product.
+func productBlock(rawName []byte, p *erp.LinkedProduct) any {
+	if p == nil {
 		return nil
 	}
-	p := item.Product
-	name := decodeProductName(item.ProductName)
+	name := decodeProductName(rawName)
 	var category any
 	if c := decodeProductName(p.Category); c != nil {
 		category = c

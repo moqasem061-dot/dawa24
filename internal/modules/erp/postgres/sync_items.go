@@ -53,77 +53,7 @@ func (r *Repository) ListSyncItems(ctx context.Context, orgID, batchID, afterID 
 	if err != nil {
 		return nil, err
 	}
-	return out, r.attachLinkedProductsAsSystem(ctx, orgID, out)
-}
-
-// linkedProductSQL reads the public catalog details of the variants a
-// supplier's codes are linked to. The product usually belongs to the master
-// catalog, not to the supplier, so the tenant cannot see it under RLS; the
-// read runs as system and returns catalog fields only. $1 is the supplier
-// (the variant must be its own), $2 the variant ids.
-const linkedProductSQL = `SELECT v.id, p.name,
-	COALESCE(NULLIF(v.barcode, ''), p.barcode, ''),
-	COALESCE(NULLIF(v.sku, ''), p.sku, ''),
-	COALESCE(NULLIF(p.company, ''), p.manufacturing_companies, ''),
-	COALESCE(p.scientific_name, ''), COALESCE(p.active, ''),
-	COALESCE(p.dosage_form, ''), COALESCE(p.concentration, ''),
-	COALESCE(NULLIF(v.unit, ''), p.unit, ''),
-	c.name
-FROM catalog.product_variants v
-JOIN catalog.products p ON p.id = v.product_id
-LEFT JOIN catalog.categories c ON c.id = p.category_id AND c.deleted_at IS NULL
-WHERE v.organization_id = $1 AND v.id = ANY($2)`
-
-// attachLinkedProductsAsSystem fills ProductName and Product on the linked
-// items. plan.md E10: the linked product usually belongs to the master
-// catalog, which the supplier cannot see under its own tenant. The statement
-// is limited to the supplier's own variants and returns catalog fields only.
-func (r *Repository) attachLinkedProductsAsSystem(ctx context.Context, orgID int64, items []erp.SyncItemRow) error {
-	var ids []int64
-	for _, item := range items {
-		if item.VariantID != nil {
-			ids = append(ids, *item.VariantID)
-		}
-	}
-	if len(ids) == 0 {
-		return nil
-	}
-	type found struct {
-		name    []byte
-		product erp.LinkedProduct
-	}
-	byVariant := make(map[int64]found, len(ids))
-	err := r.db.InReadTx(database.AsSystem(ctx), func(ctx context.Context, tx pgx.Tx) error {
-		cursor, err := tx.Query(ctx, linkedProductSQL, orgID, ids)
-		if err != nil {
-			return err
-		}
-		defer cursor.Close()
-		for cursor.Next() {
-			var id int64
-			var f found
-			p := &f.product
-			if err := cursor.Scan(&id, &f.name, &p.Barcode, &p.SKU, &p.Company, &p.ScientificName,
-				&p.ActiveIngredient, &p.DosageForm, &p.Concentration, &p.Unit, &p.Category); err != nil {
-				return err
-			}
-			byVariant[id] = f
-		}
-		return cursor.Err()
-	})
-	if err != nil {
-		return fmt.Errorf("erp: load linked products: %w", err)
-	}
-	for i := range items {
-		if items[i].VariantID == nil {
-			continue
-		}
-		if f, ok := byVariant[*items[i].VariantID]; ok {
-			product := f.product
-			items[i].ProductName, items[i].Product = f.name, &product
-		}
-	}
-	return nil
+	return out, r.attachLinkedProducts(ctx, orgID, out)
 }
 
 // LoadPendingItems reads one chunk's unprocessed rows in batch position order.

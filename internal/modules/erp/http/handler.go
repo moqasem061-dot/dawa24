@@ -43,6 +43,9 @@ func (h *Handler) Routes() chi.Router {
 		r.Post("/products/sync", h.postSync)
 		r.Get("/products/sync/{syncId}", h.getSync)
 		r.Get("/products/sync/{syncId}/items", h.getSyncItems)
+		// The supplier's linked products: every code of its ERP that is linked to
+		// Dawa24, with its offer and the linked product's details.
+		r.Get("/products/links", h.listProductLinks)
 		// The order feeds (S3). Sales is the supplier's own shipments; purchase is
 		// the buyer's own orders. Acknowledgements take the body through the provider.
 		r.Get("/orders/sales", h.listSales)

@@ -32,7 +32,7 @@ tags:
   - name: Health
     description: Check that your key works and see what it may do.
   - name: Products
-    description: Push products and stock, and follow the progress of each sync.
+    description: Push products and stock, follow the progress of each sync, and list the products linked to Dawa24.
   - name: Sales orders
     description: Orders that pharmacies placed with you (suppliers).
   - name: Purchase orders
@@ -270,6 +270,64 @@ paths:
                     message: { ar: "الصنف يحتاج مراجعة المورد لتحديد المنتج الصحيح.", en: "The item needs the supplier to pick the right product." }
                 page: { nextCursor: null, limit: 1000 }
         "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /products/links:
+    get:
+      tags: [Products]
+      operationId: listProductLinks
+      summary: Your linked products
+      description: "Scope: `erp.products.sync`. Suppliers only. Every code of your ERP that is linked to a Dawa24 product, oldest link first, one row per code. Each row has the link (`externalProductCode`, `linkSource`, `taxPercent`, `linkedAt`, `lastSyncedAt`), your offer on Dawa24 as it stands now (`offer`: name, SKU, barcode, unit, batch, public price, discount, stock across your warehouses, expiry, minimum order, quota, status) and the linked product's details (`product`). A code waiting for review or that failed is not linked and is not listed; see the sync results for those. `offer.status` is `deleted` when the offer was removed on the website; such a row stays until your next sync relinks the code. Filter one code with `code`. The next page is in `page.nextCursor`."
+      parameters:
+        - { name: code, in: query, schema: { type: string, maxLength: 64, example: "100245" }, description: "Only the link of this external code (exact match)." }
+        - { $ref: "#/components/parameters/Cursor" }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 5000, default: 1000 } }
+      responses:
+        "200":
+          description: One page of linked products, oldest link first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProductLinksResponse" }
+              example:
+                status: ok
+                requestId: 7a3c9e1f5b2d4086
+                data:
+                  - externalProductCode: "100245"
+                    linkSource: engine
+                    taxPercent: "14.00"
+                    linkedAt: "2026-12-01T09:00:00Z"
+                    lastSyncedAt: "2026-12-09T10:15:35Z"
+                    dawa24VariantId: 91530
+                    dawa24ProductId: 5501
+                    offer:
+                      name: { ar: "بانادول اكسترا 24 قرص", en: "بانادول اكسترا 24 قرص" }
+                      sku: "100245"
+                      barcode: "6221024000123"
+                      unit: علبة
+                      batchNumber: B-77
+                      publicPrice: "62.50"
+                      discount: "12.50"
+                      stock: 340
+                      expiryDate: "2027-09-30"
+                      minOrderQty: 1
+                      quotaLimit: 20
+                      status: active
+                      active: true
+                      updatedAt: "2026-12-09T10:15:35Z"
+                    product:
+                      nameAr: "بانادول اكسترا 24 قرص"
+                      nameEn: Panadol Extra 24 tablets
+                      company: GSK
+                      barcode: "6221024000123"
+                      sku: "100245"
+                      scientificName: Paracetamol + Caffeine
+                      activeIngredient: "Paracetamol 500mg, Caffeine 65mg"
+                      dosageForm: Tablet
+                      concentration: 500mg/65mg
+                      unit: علبة
+                      category: { ar: "مسكنات", en: "Pain relief" }
+                page: { nextCursor: null, limit: 1000 }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
         "422": { $ref: "#/components/responses/Error" }
   /orders/sales:
     get:
@@ -824,25 +882,60 @@ components:
         linked: { type: boolean, description: "True when state is created, updated or unchanged." }
         dawa24VariantId: { type: [integer, "null"], description: "The Dawa24 product variant this code is linked to. Null when not linked." }
         productName: { oneOf: [{ $ref: "#/components/schemas/MultiLang" }, { type: "null" }], description: "That product's name. Null when not linked." }
-        product:
-          description: "The details Dawa24 holds for the linked product. Null when not linked; each field is null when the catalog has no value."
-          oneOf:
-            - type: object
-              properties:
-                nameAr: { type: [string, "null"] }
-                nameEn: { type: [string, "null"] }
-                company: { type: [string, "null"], description: "Manufacturer." }
-                barcode: { type: [string, "null"] }
-                sku: { type: [string, "null"] }
-                scientificName: { type: [string, "null"] }
-                activeIngredient: { type: [string, "null"] }
-                dosageForm: { type: [string, "null"] }
-                concentration: { type: [string, "null"] }
-                unit: { type: [string, "null"] }
-                category: { oneOf: [{ $ref: "#/components/schemas/MultiLang" }, { type: "null" }] }
-            - { type: "null" }
+        product: { oneOf: [{ $ref: "#/components/schemas/LinkedProduct" }, { type: "null" }], description: "The details Dawa24 holds for the linked product. Null when not linked." }
         code: { type: [string, "null"] }
         message: { oneOf: [{ $ref: "#/components/schemas/MultiLang" }, { type: "null" }] }
+    LinkedProduct:
+      type: object
+      description: "The Dawa24 product a code is linked to. Each field is null when the catalog has no value."
+      properties:
+        nameAr: { type: [string, "null"] }
+        nameEn: { type: [string, "null"] }
+        company: { type: [string, "null"], description: "Manufacturer." }
+        barcode: { type: [string, "null"] }
+        sku: { type: [string, "null"] }
+        scientificName: { type: [string, "null"] }
+        activeIngredient: { type: [string, "null"] }
+        dosageForm: { type: [string, "null"] }
+        concentration: { type: [string, "null"] }
+        unit: { type: [string, "null"] }
+        category: { oneOf: [{ $ref: "#/components/schemas/MultiLang" }, { type: "null" }] }
+    ProductLink:
+      type: object
+      properties:
+        externalProductCode: { type: string, description: "Your code." }
+        linkSource: { type: string, enum: [sku_match, barcode_match, memory, engine, manual_review], description: "How the code was linked: by your SKU, by barcode, from an earlier decision, by the matcher, or by the supplier on the website." }
+        taxPercent: { type: [string, "null"], description: "The tax % you sent, as a decimal string." }
+        linkedAt: { type: string, format: date-time }
+        lastSyncedAt: { type: [string, "null"], format: date-time }
+        dawa24VariantId: { type: integer, description: "Your offer on Dawa24." }
+        dawa24ProductId: { type: [integer, "null"], description: "The Dawa24 product the offer belongs to." }
+        offer:
+          type: object
+          description: "Your offer on Dawa24 as it stands now."
+          properties:
+            name: { oneOf: [{ $ref: "#/components/schemas/MultiLang" }, { type: "null" }] }
+            sku: { type: [string, "null"] }
+            barcode: { type: [string, "null"] }
+            unit: { type: [string, "null"] }
+            batchNumber: { type: [string, "null"] }
+            publicPrice: { type: string, description: "Money string." }
+            discount: { type: string, description: "Discount %, money string." }
+            stock: { type: integer, description: "Quantity across your warehouses." }
+            expiryDate: { type: [string, "null"], format: date }
+            minOrderQty: { type: integer }
+            quotaLimit: { type: [integer, "null"], description: "Most a branch may buy; null when unlimited." }
+            status: { type: string, enum: [active, inactive, pending, rejected, deleted] }
+            active: { type: boolean, description: "True when pharmacies can see the offer." }
+            updatedAt: { type: string, format: date-time }
+        product: { oneOf: [{ $ref: "#/components/schemas/LinkedProduct" }, { type: "null" }] }
+    ProductLinksResponse:
+      type: object
+      properties:
+        status: { const: ok }
+        requestId: { type: string }
+        data: { type: array, items: { $ref: "#/components/schemas/ProductLink" } }
+        page: { $ref: "#/components/schemas/Page" }
     SyncItemsResponse:
       type: object
       properties:

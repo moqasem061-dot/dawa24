@@ -949,6 +949,265 @@
               }
             }
           ]
+        },
+        {
+          "name": "4. Your linked products - الأصناف المربوطة",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/erp/v1/products/links",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "erp",
+                "v1",
+                "products",
+                "links"
+              ],
+              "query": [
+                {
+                  "key": "code",
+                  "value": "100245",
+                  "disabled": true
+                },
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "**What it does:** lists every code of your ERP that is linked to a Dawa24 product, one row per code, with three parts: the link (`externalProductCode`, `linkSource`, `taxPercent`, `linkedAt`, `lastSyncedAt`), your `offer` on Dawa24 as it stands now (name, SKU, barcode, unit, batch, `publicPrice`, `discount`, `stock` across your warehouses, `expiryDate`, `minOrderQty`, `quotaLimit`, `status`, `active`), and the linked `product` with its full details (Arabic and English names, company, barcode, SKU, scientific name, active ingredient, dosage form, concentration, unit, category).\n\nCodes waiting for review or that failed are not linked and are not here; step 3 lists those. Turn on `code` to get one code only. More than one page? Call again with `cursor=` the reply's `page.nextCursor`.\n\n**ماذا يفعل:** يعرض كل أكواد أصنافك المربوطة بمنتج في دواء24، صف لكل كود، وفيه: بيانات الربط، وعرضك على دواء24 الآن (السعر والخصم والرصيد في مخازنك والصلاحية والحد الأقصى والحالة)، والمنتج المربوط بكامل تفاصيله (الاسم عربي وإنجليزي والشركة والباركود والمادة الفعالة والشكل الدوائي والتركيز والوحدة والقسم). الأصناف التي تحتاج مراجعة أو فشلت لا تظهر هنا. فعّل `code` لكود واحد، وللصفحة التالية استخدم `page.nextCursor`."
+          },
+          "response": [
+            {
+              "name": "200 Success",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/erp/v1/products/links",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "erp",
+                    "v1",
+                    "products",
+                    "links"
+                  ],
+                  "query": [
+                    {
+                      "key": "code",
+                      "value": "100245",
+                      "disabled": true
+                    },
+                    {
+                      "key": "cursor",
+                      "value": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "disabled": true
+                    }
+                  ]
+                }
+              },
+              "status": "Success",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"ok\",\n  \"requestId\": \"7a3c9e1f5b2d4086\",\n  \"data\": [\n    {\n      \"externalProductCode\": \"100245\",\n      \"linkSource\": \"engine\",\n      \"taxPercent\": \"14.00\",\n      \"linkedAt\": \"2026-12-01T09:00:00Z\",\n      \"lastSyncedAt\": \"2026-12-09T10:15:35Z\",\n      \"dawa24VariantId\": 91530,\n      \"dawa24ProductId\": 5501,\n      \"offer\": {\n        \"name\": {\n          \"ar\": \"بانادول اكسترا 24 قرص\",\n          \"en\": \"بانادول اكسترا 24 قرص\"\n        },\n        \"sku\": \"100245\",\n        \"barcode\": \"6221024000123\",\n        \"unit\": \"علبة\",\n        \"batchNumber\": \"B-77\",\n        \"publicPrice\": \"62.50\",\n        \"discount\": \"12.50\",\n        \"stock\": 340,\n        \"expiryDate\": \"2027-09-30\",\n        \"minOrderQty\": 1,\n        \"quotaLimit\": 20,\n        \"status\": \"active\",\n        \"active\": true,\n        \"updatedAt\": \"2026-12-09T10:15:35Z\"\n      },\n      \"product\": {\n        \"nameAr\": \"بانادول اكسترا 24 قرص\",\n        \"nameEn\": \"Panadol Extra 24 tablets\",\n        \"company\": \"GSK\",\n        \"barcode\": \"6221024000123\",\n        \"sku\": \"100245\",\n        \"scientificName\": \"Paracetamol + Caffeine\",\n        \"activeIngredient\": \"Paracetamol 500mg, Caffeine 65mg\",\n        \"dosageForm\": \"Tablet\",\n        \"concentration\": \"500mg/65mg\",\n        \"unit\": \"علبة\",\n        \"category\": {\n          \"ar\": \"مسكنات\",\n          \"en\": \"Pain relief\"\n        }\n      }\n    }\n  ],\n  \"page\": {\n    \"nextCursor\": null,\n    \"limit\": 1000\n  }\n}"
+            },
+            {
+              "name": "400 Bad page cursor",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/erp/v1/products/links",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "erp",
+                    "v1",
+                    "products",
+                    "links"
+                  ],
+                  "query": [
+                    {
+                      "key": "code",
+                      "value": "100245",
+                      "disabled": true
+                    },
+                    {
+                      "key": "cursor",
+                      "value": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "disabled": true
+                    }
+                  ]
+                }
+              },
+              "status": "Bad page cursor",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"error\",\n  \"requestId\": \"a41f7c2e9b0d4e63\",\n  \"error\": {\n    \"code\": \"ERP_CURSOR_INVALID\",\n    \"message\": {\n      \"ar\": \"مؤشر الصفحات غير صالح. ابدأ من جديد بدون مؤشر.\",\n      \"en\": \"The page cursor is not valid. Start again without a cursor.\"\n    },\n    \"details\": null\n  }\n}"
+            },
+            {
+              "name": "403 Key lacks permission",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/erp/v1/products/links",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "erp",
+                    "v1",
+                    "products",
+                    "links"
+                  ],
+                  "query": [
+                    {
+                      "key": "code",
+                      "value": "100245",
+                      "disabled": true
+                    },
+                    {
+                      "key": "cursor",
+                      "value": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "disabled": true
+                    }
+                  ]
+                }
+              },
+              "status": "Key lacks permission",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"error\",\n  \"requestId\": \"a41f7c2e9b0d4e63\",\n  \"error\": {\n    \"code\": \"ERP_SCOPE_MISSING\",\n    \"message\": {\n      \"ar\": \"المفتاح لا يملك الصلاحية المطلوبة لهذه العملية.\",\n      \"en\": \"The key does not have the permission this call needs.\"\n    },\n    \"details\": {\n      \"requiredScope\": \"erp.orders.read\"\n    }\n  }\n}"
+            },
+            {
+              "name": "403 Pharmacy key (suppliers only)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/erp/v1/products/links",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "erp",
+                    "v1",
+                    "products",
+                    "links"
+                  ],
+                  "query": [
+                    {
+                      "key": "code",
+                      "value": "100245",
+                      "disabled": true
+                    },
+                    {
+                      "key": "cursor",
+                      "value": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "disabled": true
+                    }
+                  ]
+                }
+              },
+              "status": "Pharmacy key (suppliers only)",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"error\",\n  \"requestId\": \"a41f7c2e9b0d4e63\",\n  \"error\": {\n    \"code\": \"ERP_CAPABILITY_REQUIRED\",\n    \"message\": {\n      \"ar\": \"هذه العملية متاحة للمورّدين فقط.\",\n      \"en\": \"This call is available to suppliers only.\"\n    },\n    \"details\": null\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Reply status is ok', () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
