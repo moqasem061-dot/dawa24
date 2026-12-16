@@ -5,6 +5,8 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/moqasem061-dot/dawa24/internal/modules/erp"
 )
 
 // These tests pin the product-sync read replies to contracts/openapi.yaml
@@ -71,8 +73,8 @@ func TestSyncItemsMatchContract(t *testing.T) {
 	if got, want := keysOf(page), "limit,nextCursor"; got != want {
 		t.Fatalf("page keys = %s, want %s", got, want)
 	}
-	if page["limit"] != float64(1000) {
-		t.Errorf("default limit = %v, want 1000", page["limit"])
+	if page["limit"] != float64(erp.SyncItemsPageDefault) {
+		t.Errorf("default limit = %v, want %d", page["limit"], erp.SyncItemsPageDefault)
 	}
 }
 

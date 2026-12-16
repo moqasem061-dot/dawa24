@@ -373,7 +373,7 @@ func (happyRepo) CreateSponsorshipRequest(context.Context, *promo.SponsorshipReq
 	return nil
 }
 func (happyRepo) GetSponsorshipRequestByID(context.Context, int64) (*promo.SponsorshipRequest, error) {
-	return &promo.SponsorshipRequest{ID: 1, AdminStatus: "pending"}, nil
+	return &promo.SponsorshipRequest{ID: 1, AdminStatus: "pending", Status: promo.SRSPending}, nil
 }
 func (happyRepo) ListSponsorshipRequestsByOrg(context.Context, int64, int, int) ([]*promo.SponsorshipRequest, error) {
 	return nil, nil

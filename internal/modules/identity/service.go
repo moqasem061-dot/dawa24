@@ -216,12 +216,16 @@ func (s *Service) Login(ctx context.Context, input LoginInput) (*LoginResult, er
 	passwordOK := CheckPassword(hash, input.Password) && user.PasswordHash != ""
 
 	if sec.IsLocked(now) {
-		// Wrong guesses during a lock are not recorded, so they do not extend it.
-		if !passwordOK {
-			return nil, ErrInvalidCredentials
+		// A locked account answers every attempt the same way, right password or
+		// wrong. A distinct "locked" reply to the correct password would let a
+		// caller who locked the account on purpose pick the right guess out of a
+		// spray (audit M3). Wrong guesses during a lock are not recorded, so they
+		// do not extend it; the owner learns of the lock from the web sign-in
+		// page and the lock expiry.
+		if passwordOK {
+			s.log.WarnContext(ctx, "login attempt on locked account", "user_id", user.ID, "locked_until", sec.LockedUntil)
 		}
-		s.log.WarnContext(ctx, "login attempt on locked account", "user_id", user.ID, "locked_until", sec.LockedUntil)
-		return nil, apperr.Forbidden("auth.locked", "Account is temporarily locked due to multiple failed login attempts. Please try again later.")
+		return nil, ErrInvalidCredentials
 	}
 
 	if !passwordOK {

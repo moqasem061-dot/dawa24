@@ -239,11 +239,15 @@ func (r *Repository) UpdateOrderStatus(
 		}
 
 		if toStatus == commerce.StatusCancelled {
-			_ = database.SoftExec(txCtx, tx, `
-				UPDATE commerce.order_shipments 
-				SET status = 'cancelled', updated_at = now() 
+			// A hard error (audit L7): an order marked cancelled while its open
+			// shipments stay live would be refunded below and still be fulfilled.
+			if _, err := tx.Exec(txCtx, `
+				UPDATE commerce.order_shipments
+				SET status = 'cancelled', updated_at = now()
 				WHERE order_id = $1 AND status NOT IN ('delivered', 'completed', 'shipped', 'in_transit', 'out_for_delivery');
-			`, orderID)
+			`, orderID); err != nil {
+				return fmt.Errorf("commerce postgres: cancel order shipments: %w", err)
+			}
 		}
 
 		queryHistory := `

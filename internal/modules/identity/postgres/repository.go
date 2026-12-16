@@ -303,6 +303,43 @@ func (r *Repository) UpsertMFA(ctx context.Context, m *identity.UserMFA) error {
 	})
 }
 
+// AdvanceTOTPStep records step as the newest accepted TOTP time step. It affects
+// a row only when step is later than every step used before, so a code replayed
+// from the same or an earlier step is refused (audit L4).
+func (r *Repository) AdvanceTOTPStep(ctx context.Context, userID, step int64) (bool, error) {
+	var fresh bool
+	err := r.db.InTx(database.AsSystem(ctx), func(txCtx context.Context, tx pgx.Tx) error {
+		tag, err := tx.Exec(txCtx, `
+			UPDATE identity.user_mfa SET last_totp_step = $2
+			WHERE user_id = $1 AND (last_totp_step IS NULL OR last_totp_step < $2);
+		`, userID, step)
+		if err != nil {
+			return fmt.Errorf("identity postgres: advance totp step: %w", err)
+		}
+		fresh = tag.RowsAffected() == 1
+		return nil
+	})
+	return fresh, err
+}
+
+// ConsumeRecoveryCodes swaps the stored recovery codes only if they still equal
+// old, so a code is spent once even under two concurrent requests (audit L4).
+func (r *Repository) ConsumeRecoveryCodes(ctx context.Context, userID int64, old, updated []byte) (bool, error) {
+	var swapped bool
+	err := r.db.InTx(database.AsSystem(ctx), func(txCtx context.Context, tx pgx.Tx) error {
+		tag, err := tx.Exec(txCtx, `
+			UPDATE identity.user_mfa SET recovery_codes = $3
+			WHERE user_id = $1 AND recovery_codes = $2;
+		`, userID, old, updated)
+		if err != nil {
+			return fmt.Errorf("identity postgres: consume recovery code: %w", err)
+		}
+		swapped = tag.RowsAffected() == 1
+		return nil
+	})
+	return swapped, err
+}
+
 // GetPermissionsForUser resolves effective permissions across platform roles and active org roles.
 func (r *Repository) GetPermissionsForUser(ctx context.Context, userID int64, orgID int64) ([]string, error) {
 	var permissions []string

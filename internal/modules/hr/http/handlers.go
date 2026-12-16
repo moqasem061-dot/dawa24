@@ -11,6 +11,7 @@ import (
 	"github.com/moqasem061-dot/dawa24/internal/platform/authctx"
 	"github.com/moqasem061-dot/dawa24/internal/platform/httpx"
 	"github.com/moqasem061-dot/dawa24/internal/shared/apperr"
+	"github.com/moqasem061-dot/dawa24/internal/shared/money"
 )
 
 // Handler exposes HR HTTP endpoints.
@@ -30,9 +31,15 @@ func NewHandler(service *hr.Service, log *slog.Logger) *Handler {
 // actions, gated on the same keys the team screens use rather than on mere
 // membership of an approved organisation.
 func (h *Handler) RegisterRoutes(r chi.Router) {
-	r.Get("/api/v1/hr/employees/{id}", h.GetEmployee)
-	r.Get("/api/v1/hr/employees", h.ListEmployees)
-	r.Get("/api/v1/hr/work-times", h.ListWorkTimes)
+	// Reads are gated too (audit M10): being a member of the organisation is
+	// not enough to list colleagues. Salary is further limited to HR managers.
+	r.Group(func(g chi.Router) {
+		g.Use(authctx.RequirePermission(
+			"vendor.team.view", "pharmacy.team.view", "hr.job.manage", "hr.admin"))
+		g.Get("/api/v1/hr/employees/{id}", h.GetEmployee)
+		g.Get("/api/v1/hr/employees", h.ListEmployees)
+		g.Get("/api/v1/hr/work-times", h.ListWorkTimes)
+	})
 
 	r.Group(func(g chi.Router) {
 		g.Use(authctx.RequirePermission(
@@ -80,7 +87,25 @@ func (h *Handler) GetEmployee(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpx.JSON(w, http.StatusOK, emp)
+	httpx.JSON(w, http.StatusOK, maskSalary(r, emp))
+}
+
+// canSeeSalary reports whether the caller manages the team or HR. Viewing the
+// team is not enough to see what colleagues are paid.
+func canSeeSalary(r *http.Request) bool {
+	actor, ok := authctx.From(r.Context())
+	return ok && actor.CanAny("vendor.team.update", "pharmacy.team.update", "hr.job.manage", "hr.admin")
+}
+
+// maskSalary returns the employee with pay hidden unless the caller may see it.
+// It works on a copy, so a cached or shared record is never altered.
+func maskSalary(r *http.Request, e *hr.Employee) *hr.Employee {
+	if e == nil || canSeeSalary(r) {
+		return e
+	}
+	cp := *e
+	cp.BaseSalary, cp.VariableSalary = money.Zero, money.Zero
+	return &cp
 }
 
 // ListEmployees returns employees.
@@ -94,6 +119,9 @@ func (h *Handler) ListEmployees(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	for i, e := range employees {
+		employees[i] = maskSalary(r, e)
+	}
 	httpx.JSON(w, http.StatusOK, map[string]any{"employees": employees})
 }
 

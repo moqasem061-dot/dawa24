@@ -35,10 +35,13 @@ func init() {
 		"169.254.0.0/16", // Link-local
 		"0.0.0.0/8",      // Current network
 		"224.0.0.0/4",    // Multicast
+		"100.64.0.0/10",  // Carrier-grade NAT (RFC 6598)
+		"198.18.0.0/15",  // Benchmarking (RFC 2544)
 		"::1/128",        // IPv6 loopback
 		"fc00::/7",       // Unique local address
 		"fe80::/10",      // Link-local unicast
 		"ff00::/8",       // Multicast
+		"64:ff9b::/96",   // NAT64 well-known prefix: embeds an IPv4 address
 	}
 	for _, cidr := range cidrs {
 		_, block, _ := net.ParseCIDR(cidr)

@@ -79,14 +79,20 @@ func (h *Handler) RegisterOrg(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	o, err := h.service.RegisterOrganization(r.Context(), org.RegisterOrgInput{
+	// Audit L12: the caller becomes the owner, and credit limit / payment
+	// terms are never taken from the caller (they are decided at approval).
+	// The fields stay in the body struct so old clients still decode.
+	actor, ok := authctx.From(r.Context())
+	if !ok {
+		httpx.Error(w, r, h.log, apperr.Unauthorized())
+		return
+	}
+	o, err := h.service.RegisterOrganizationForCreator(r.Context(), actor.UserID, actor.IsStaff, org.RegisterOrgInput{
 		LegalName:          body.LegalName,
 		TradeName:          body.TradeName,
 		TaxNumber:          body.TaxNumber,
 		CommercialRegister: body.CommercialRegister,
 		Type:               org.OrganizationType(body.Type),
-		CreditLimit:        body.CreditLimit,
-		PaymentTermsDays:   body.PaymentTermsDays,
 	})
 	if err != nil {
 		httpx.Error(w, r, h.log, err)
@@ -274,15 +280,23 @@ func (h *Handler) AddMember(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var body struct {
-		UserID int64 `json:"user_id"`
-		RoleID int64 `json:"role_id"`
+		UserID int64  `json:"user_id"`
+		RoleID int64  `json:"role_id"`
+		Role   string `json:"role"`
 	}
 	if err := httpx.DecodeJSON(w, r, &body); err != nil {
 		httpx.Error(w, r, h.log, err)
 		return
 	}
+	roleRef := body.Role
+	if body.RoleID > 0 {
+		roleRef = strconv.FormatInt(body.RoleID, 10)
+	}
 
-	m, err := h.service.AddMember(r.Context(), orgID, body.UserID, body.RoleID)
+	// The same rules as the web team screens (audit H6): no owner role, no
+	// role above the caller's own, and the owner's membership is untouchable.
+	actor, _ := authctx.From(r.Context())
+	m, err := h.service.AddMemberGuarded(r.Context(), actor, orgID, body.UserID, roleRef)
 	if err != nil {
 		httpx.Error(w, r, h.log, err)
 		return

@@ -60,6 +60,7 @@ func newMockAdminPromoRepo() *mockAdminPromoRepo {
 				ItemID:         901,
 				CreditsUsed:    1,
 				AdminStatus:    promo.AdminPending,
+				Status:         promo.SRSPending,
 				CreatedAt:      time.Now(),
 			},
 			{
@@ -70,6 +71,7 @@ func newMockAdminPromoRepo() *mockAdminPromoRepo {
 				ItemID:         902,
 				CreditsUsed:    1,
 				AdminStatus:    promo.AdminPending,
+				Status:         promo.SRSPending,
 				CreatedAt:      time.Now(),
 			},
 		},

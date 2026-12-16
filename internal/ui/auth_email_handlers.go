@@ -67,11 +67,26 @@ func (h *UIHandler) SendEmailOTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if registered {
-		w.WriteHeader(http.StatusConflict)
+		// Answer exactly as for a new address, so this endpoint does not tell a
+		// stranger which emails have an account (audit L3). The owner of the
+		// address is told by email instead. The notice is rate-limited through
+		// the same OTP engine, so the endpoint cannot be used to mail-bomb them.
+		if _, _, err := h.EmailOTP().GenerateOTP(cleanEmail, "registration-existing", 15*time.Minute); err == nil {
+			h.safeGo("notify-existing-account-registration", func() {
+				if sendErr := h.Mailer().SendNotification(context.Background(), cleanEmail,
+					i18n.T(lang, "auth.email.existing_account_title"), i18n.T(lang, "auth.email.existing_account_body"),
+					h.baseURL+"/auth/login", lang); sendErr != nil {
+					h.log.WarnContext(ctx, "failed to send existing-account notice", "error", sendErr)
+				}
+			})
+		}
+		w.WriteHeader(http.StatusOK)
 		_ = json.NewEncoder(w).Encode(sendEmailOTPResp{
-			OK:      false,
-			Error:   "already_registered",
-			Message: i18n.T(lang, "auth.email.already_registered"),
+			OK:        true,
+			Email:     cleanEmail,
+			ExpiresIn: 900,
+			Cooldown:  60,
+			Message:   i18n.T(lang, "auth.email.code_sent"),
 		})
 		return
 	}

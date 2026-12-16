@@ -108,7 +108,7 @@ func run() error {
 	// The AI Gateway is optional by construction. Disabled or unreachable, every
 	// capability serves its deterministic fallback and the marketplace keeps
 	// trading.
-	adminRepo := platformadminPostgres.NewRepository(deps.Handle())
+	adminRepo := platformadminPostgres.NewRepository(deps.Handle()).WithSQLConsole(deps.SQLConsoleHandle())
 	adminSvc := platformadmin.NewService(adminRepo, log)
 
 	// Error capture starts as early as the service it writes through, so a

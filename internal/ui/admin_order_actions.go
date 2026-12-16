@@ -99,8 +99,7 @@ func (h *UIHandler) adminTransitionShipment(ctx context.Context, actorID int64, 
 	// shipment's own supplier is the tenant. The system marker stays (admin, RLS exempt).
 	ctx = database.WithTenant(ctx, shipment.OrganizationID)
 	var walletUserID int64
-	if to == commerce.StatusConfirmed && shipment.Status != commerce.StatusConfirmed &&
-		commerce.IsWalletPayment(order.PaymentMethod) && order.PaymentStatus != commerce.PaymentPaid {
+	if walletChargeDue(order, shipment, to) {
 		uid, err := h.prepareWalletShipmentCharge(ctx, order, shipment)
 		if err != nil {
 			return err

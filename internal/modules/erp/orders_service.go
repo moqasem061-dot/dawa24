@@ -54,10 +54,10 @@ func normaliseFilter(f OrderFilter) (OrderFilter, error) {
 		return f, NewError("ERP_VALIDATION", 422, map[string]any{"fields": []string{"state"}})
 	}
 	if f.Limit == 0 {
-		f.Limit = PageDefault
+		f.Limit = OrderPageDefault
 	}
-	if f.Limit < 1 || f.Limit > PageMax {
-		return f, NewError("ERP_VALIDATION", 422, map[string]any{"fields": []string{"limit"}, "limit": PageMax})
+	if f.Limit < 1 || f.Limit > OrderPageMax {
+		return f, NewError("ERP_VALIDATION", 422, map[string]any{"fields": []string{"limit"}, "limit": OrderPageMax})
 	}
 	return f, nil
 }

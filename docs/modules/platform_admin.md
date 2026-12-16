@@ -57,3 +57,7 @@ Local document resolution retains legacy upload-directory fallbacks, but every f
 
 
 **Behaviour change: SQL console role switching is refused (security audit run 6).** The console applies `SET LOCAL ROLE dawa24_sql_console` on a connection whose login role can switch back, so `set_config('role', …)` inside a `SELECT` escaped the restriction. Statements containing `set_config` or `U&` identifiers are now refused, and after every statement the console checks `current_user` and discards the result if the role changed. The durable fix is operational: run the console on its own pool that logs in as `dawa24_sql_console` (a LOGIN role with no membership in a wider role) and revoke that role's grant to `dawa24_app`.
+
+## Audit 2026-12 fixes (H5)
+
+The SQL console reads through its own pool, `SQL_CONSOLE_DATABASE_URL`, which logs in as the read-only LOGIN role `dawa24_sql_console_login` (a member of `dawa24_sql_console`). It is not run inside `AsSystem`. Unset, the console answers "not configured". Setup and rollback: `deploy/hostinger/SQL_CONSOLE.md`.

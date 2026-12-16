@@ -277,7 +277,7 @@ func (r stubRepo) AdminListDetailedDeposits(ctx context.Context, filter billing.
 	r.fail("AdminListDetailedDeposits")
 	return nil, 0, nil
 }
-func (r stubRepo) AdminApproveDepositRequest(ctx context.Context, depositID int64, reviewerID int64) (*billing.WalletDeposit, *billing.WalletTransaction, error) {
+func (r stubRepo) AdminApproveDepositRequest(ctx context.Context, depositID int64, reviewerID int64, _ billing.DepositReviewPin) (*billing.WalletDeposit, *billing.WalletTransaction, error) {
 	r.fail("AdminApproveDepositRequest")
 	return nil, nil, nil
 }

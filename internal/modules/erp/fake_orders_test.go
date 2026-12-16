@@ -78,13 +78,18 @@ func salesKey(shipmentID int64) string { return fmt.Sprintf("sales|%d", shipment
 
 func purchaseKey(orderID int64) string { return fmt.Sprintf("purchase|%d", orderID) }
 
-// stateFor mirrors the SQL CASE: no import is new, the same acknowledged
-// status is imported, anything else is changed.
+// stateFor mirrors the SQL CASE: with no import, a pending shipment is new,
+// an ended one closed and a decided one changed; the same acknowledged status
+// is imported, anything else is changed.
 func (f *fakeOrders) stateFor(key, status string) (string, fakeImport, bool) {
 	imp, ok := f.imports[key]
 	switch {
-	case !ok:
+	case !ok && status == "pending":
 		return "new", imp, false
+	case !ok && (status == "cancelled" || status == "rejected" || status == "failed" || status == "returned" || status == "refunded"):
+		return "closed", imp, false
+	case !ok:
+		return "changed", imp, false
 	case imp.status == status:
 		return "imported", imp, true
 	default:

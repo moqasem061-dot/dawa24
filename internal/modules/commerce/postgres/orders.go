@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
 
@@ -9,6 +10,7 @@ import (
 
 	"github.com/moqasem061-dot/dawa24/internal/modules/commerce"
 	"github.com/moqasem061-dot/dawa24/internal/platform/database"
+	"github.com/moqasem061-dot/dawa24/internal/shared/apperr"
 	"github.com/moqasem061-dot/dawa24/internal/shared/i18n"
 	"github.com/moqasem061-dot/dawa24/internal/shared/money"
 )
@@ -63,6 +65,15 @@ func (r *Repository) CreateOrder(
 	lines []*commerce.OrderLine,
 ) error {
 	return r.db.InTx(database.AsSystem(ctx), func(txCtx context.Context, tx pgx.Tx) error {
+		// 00. Claim the cart (audit M6). The row lock serialises two submits of
+		// the same checkout: the second waits here, finds the cart emptied by the
+		// first and is refused instead of placing a duplicate order.
+		if order.ConsumeCart {
+			if err := claimCart(txCtx, tx, order.CustomerID); err != nil {
+				return err
+			}
+		}
+
 		// 0. The per-branch quota, before anything is written.
 		//
 		// commerce.CheckAvailability has already refused an over-quota line at
@@ -352,4 +363,31 @@ func (r *Repository) CreateOrder(
 
 		return nil
 	})
+}
+
+// claimCart locks the customer's cart and empties it, refusing when it has no
+// items. It runs first in CreateOrder's transaction, so the cart is emptied
+// exactly when the order that consumed it is committed.
+func claimCart(ctx context.Context, tx pgx.Tx, customerID int64) error {
+	var cartID int64
+	err := tx.QueryRow(ctx, `SELECT id FROM commerce.carts WHERE user_id = $1 FOR UPDATE;`, customerID).Scan(&cartID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return errCartAlreadySubmitted()
+		}
+		return fmt.Errorf("commerce postgres: lock cart: %w", err)
+	}
+	tag, err := tx.Exec(ctx, `DELETE FROM commerce.cart_items WHERE cart_id = $1;`, cartID)
+	if err != nil {
+		return fmt.Errorf("commerce postgres: empty cart: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return errCartAlreadySubmitted()
+	}
+	return nil
+}
+
+func errCartAlreadySubmitted() error {
+	return apperr.Conflict("checkout.cart_already_submitted",
+		"تم إرسال هذا الطلب بالفعل أو أن السلة فارغة. This order was already submitted, or the cart is empty.")
 }

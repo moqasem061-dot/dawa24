@@ -74,7 +74,7 @@ func (m *mockBillingRepo) UpdatePendingDepositRequest(ctx context.Context, dep *
 	existing.ReferenceNumber = dep.ReferenceNumber
 	existing.AttachmentURL = dep.AttachmentURL
 	existing.UserNotes = dep.UserNotes
-	existing.UpdatedAt = time.Now()
+	existing.UpdatedAt = existing.UpdatedAt.Add(time.Second) // always moves, like updated_at = now()
 	return nil
 }
 
@@ -88,10 +88,13 @@ func (m *mockBillingRepo) ListDepositRequestsByUser(ctx context.Context, userID 
 	return list, nil
 }
 
-func (m *mockBillingRepo) AdminApproveDepositRequest(ctx context.Context, depositID int64, reviewerID int64) (*billing.WalletDeposit, *billing.WalletTransaction, error) {
+func (m *mockBillingRepo) AdminApproveDepositRequest(ctx context.Context, depositID int64, reviewerID int64, pin billing.DepositReviewPin) (*billing.WalletDeposit, *billing.WalletTransaction, error) {
 	dep, ok := m.deposits[depositID]
 	if !ok || dep.Status != billing.DepositPending {
 		return nil, nil, apperr.NotFound("deposit")
+	}
+	if err := pin.Check(dep.Amount, dep.UpdatedAt); err != nil {
+		return nil, nil, err
 	}
 	now := time.Now()
 	dep.Status = billing.DepositApproved
@@ -257,6 +260,9 @@ func TestDepositWorkflowLifecycle(t *testing.T) {
 		t.Fatalf("wallet credited before approval!")
 	}
 
+	// The admin opens the review page now: this is what they see.
+	stalePin := billing.DepositReviewPin{Amount: dep.Amount, UpdatedAt: dep.UpdatedAt}
+
 	// 2. User edits pending deposit
 	newAmt, _ := money.Parse("1500.00")
 	updated, err := svc.EditPendingDeposit(ctx, userID, dep.ID, newAmt, "instapay", "REF-100-EDIT", "/receipt2.png", "Updated note")
@@ -267,8 +273,17 @@ func TestDepositWorkflowLifecycle(t *testing.T) {
 		t.Fatalf("expected amount %s, got %s", newAmt.String(), updated.Amount.String())
 	}
 
-	// 3. Admin Approves Deposit
-	approved, tx, err := svc.AdminApproveDeposit(ctx, dep.ID, adminID)
+	// 3a. Approving what the admin reviewed before the edit is refused (audit H2).
+	if _, _, err := svc.AdminApproveDeposit(ctx, dep.ID, adminID, stalePin); apperr.KindOf(err) != apperr.KindConflict {
+		t.Fatalf("approve with stale pin: want conflict, got %v", err)
+	}
+	if repo.wallet.Balance.Minor() != 0 {
+		t.Fatalf("wallet credited by a refused approval: %s", repo.wallet.Balance.String())
+	}
+
+	// 3b. Admin approves the deposit as it now stands.
+	freshPin := billing.DepositReviewPin{Amount: updated.Amount, UpdatedAt: updated.UpdatedAt}
+	approved, tx, err := svc.AdminApproveDeposit(ctx, dep.ID, adminID, freshPin)
 	if err != nil {
 		t.Fatalf("AdminApproveDeposit failed: %v", err)
 	}

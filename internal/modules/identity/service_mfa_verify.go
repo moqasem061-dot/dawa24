@@ -62,8 +62,8 @@ func (s *Service) checkMFACode(ctx context.Context, mfa *UserMFA, code string) b
 
 	// 1. Try standard 6-digit TOTP code
 	if len(cleanCodeDigits) == TOTPDigits {
-		if ValidateTOTP(string(mfa.TOTPSecret), cleanCodeDigits, time.Now().UTC()) {
-			return true
+		if step, ok := MatchTOTPStep(string(mfa.TOTPSecret), cleanCodeDigits, time.Now().UTC()); ok {
+			return s.acceptTOTPStep(ctx, userID, step)
 		}
 	}
 
@@ -73,19 +73,73 @@ func (s *Service) checkMFACode(ctx context.Context, mfa *UserMFA, code string) b
 		if err := json.Unmarshal(mfa.RecoveryCodes, &existingCodes); err == nil && len(existingCodes) > 0 {
 			for i, rCode := range existingCodes {
 				if recoveryCodeMatches(rCode, cleanCode) {
-					// Consume this recovery code
-					updatedCodes := append(existingCodes[:i], existingCodes[i+1:]...)
-					updatedBytes, _ := json.Marshal(updatedCodes)
-					mfa.RecoveryCodes = updatedBytes
-					_ = s.repo.UpsertMFA(ctx, mfa)
-					s.log.WarnContext(ctx, "recovery code consumed for login", "user_id", userID, "remaining_codes", len(updatedCodes))
-					return true
+					return s.consumeRecoveryCode(ctx, mfa, existingCodes, i)
 				}
 			}
 		}
 	}
 
 	return false
+}
+
+// MFAFactorStore is the atomic second-factor bookkeeping a repository may
+// offer. The Postgres repository does; a code is then single use even when two
+// requests present it at the same moment (audit L4).
+type MFAFactorStore interface {
+	// AdvanceTOTPStep records step as the newest accepted TOTP time step and
+	// reports false when a code from this step or a later one was already used.
+	AdvanceTOTPStep(ctx context.Context, userID, step int64) (bool, error)
+	// ConsumeRecoveryCodes swaps the stored recovery codes from old to updated
+	// only if they still equal old, and reports whether it did.
+	ConsumeRecoveryCodes(ctx context.Context, userID int64, old, updated []byte) (bool, error)
+}
+
+// acceptTOTPStep refuses a TOTP code from a time step that was already used.
+// Without it a code observed over a shoulder or in a proxy log could be
+// replayed for up to 90 seconds.
+func (s *Service) acceptTOTPStep(ctx context.Context, userID, step int64) bool {
+	store, ok := s.repo.(MFAFactorStore)
+	if !ok {
+		return true
+	}
+	fresh, err := store.AdvanceTOTPStep(ctx, userID, step)
+	if err != nil {
+		s.log.WarnContext(ctx, "record totp step", "user_id", userID, "error", err)
+		return false
+	}
+	if !fresh {
+		s.log.WarnContext(ctx, "totp code replayed", "user_id", userID)
+	}
+	return fresh
+}
+
+// consumeRecoveryCode removes one recovery code. The removal is a compare and
+// swap on the stored list, so two requests presenting the same code cannot both
+// succeed; the loser is refused.
+func (s *Service) consumeRecoveryCode(ctx context.Context, mfa *UserMFA, codes []string, i int) bool {
+	updated := make([]string, 0, len(codes)-1)
+	updated = append(updated, codes[:i]...)
+	updated = append(updated, codes[i+1:]...)
+	updatedBytes, err := json.Marshal(updated)
+	if err != nil {
+		return false
+	}
+	if store, ok := s.repo.(MFAFactorStore); ok {
+		swapped, err := store.ConsumeRecoveryCodes(ctx, mfa.UserID, mfa.RecoveryCodes, updatedBytes)
+		if err != nil {
+			s.log.WarnContext(ctx, "consume recovery code", "user_id", mfa.UserID, "error", err)
+			return false
+		}
+		if !swapped {
+			return false
+		}
+	} else {
+		mfa.RecoveryCodes = updatedBytes
+		_ = s.repo.UpsertMFA(ctx, mfa)
+	}
+	mfa.RecoveryCodes = updatedBytes
+	s.log.WarnContext(ctx, "recovery code consumed for login", "user_id", mfa.UserID, "remaining_codes", len(updated))
+	return true
 }
 
 // Recovery codes are stored as SHA-256 digests (prefix "h1:"), so a database

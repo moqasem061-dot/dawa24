@@ -1289,7 +1289,7 @@ templ AdminAdReviewModal(ad *promo.Ad, lang, dir string) {
 							if ad.TargetURL != "" {
 								<div class="mt-1 pt-1 border-t text-2xs">
 									<span class="text-muted font-bold">الرابط المستهدف:</span>
-									<a href={ templ.SafeURL(ad.TargetURL) } target="_blank" class="text-accent underline break-all block">
+									<a href={ templ.URL(ad.TargetURL) } target="_blank" class="text-accent underline break-all block">
 										{ ad.TargetURL }
 									</a>
 								</div>

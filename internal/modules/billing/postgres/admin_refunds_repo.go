@@ -14,8 +14,9 @@ import (
 	"github.com/moqasem061-dot/dawa24/internal/shared/money"
 )
 
-// AdminRefundTransaction creates a compensating refund transaction in the wallet ledger,
-// credits the organization's wallet balance, links to the original transaction via reverses_transaction_id,
+// AdminRefundTransaction creates a compensating refund transaction in the wallet ledger
+// with the opposite sign of the original (a credit is debited back, a debit is
+// credited back), links to the original transaction via reverses_transaction_id,
 // and ensures idempotency and audit logging inside a single transaction.
 func (r *Repository) AdminRefundTransaction(
 	ctx context.Context,
@@ -82,14 +83,12 @@ func (r *Repository) AdminRefundTransaction(
 			return fmt.Errorf("check existing refund: %w", err)
 		}
 
-		// 4. Determine refund credit amount:
-		// Refunding always credits the wallet by the transaction value
-		refundAmount := origAmount
-		if refundAmount.IsNegative() {
-			refundAmount = money.FromMinor(-refundAmount.Minor())
-		}
+		// 4. The compensating row has the opposite sign of the original (audit
+		// M1): a credit such as an approved deposit is debited back out, a debit
+		// such as an order charge is credited back in. refundAmount is the size.
+		refundAmount := origAmount.Abs()
 		if refundAmount.Minor() <= 0 {
-			return apperr.Validation("refund.zero_amount", "Original transaction has zero amount and cannot be refunded.", nil)
+			return apperr.Validation("refund.zero_amount", "لا يمكن عكس حركة قيمتها صفر. Original transaction has zero amount and cannot be reversed.", nil)
 		}
 
 		// 4b. An order debit may already have been returned through the order
@@ -105,7 +104,9 @@ func (r *Repository) AdminRefundTransaction(
 			}
 		}
 
-		// 5. Read current wallet balance FOR UPDATE to prevent balance drift
+		// 5. Lock the wallet, read the balance and the money held by pending
+		// withdrawals, and plan the reversal. A debit that would take the wallet
+		// negative (or into held funds) is refused and nothing is written.
 		if err := lockWalletRow(txCtx, tx, walletID); err != nil {
 			return err
 		}
@@ -113,11 +114,17 @@ func (r *Repository) AdminRefundTransaction(
 		if err != nil {
 			return fmt.Errorf("read current wallet balance: %w", err)
 		}
-
-		nextBalance, addErr := currentBalance.Add(refundAmount)
-		if addErr != nil {
-			return apperr.Internal(addErr)
+		pending := money.Zero
+		if origAmount.IsPositive() {
+			if pending, err = r.pendingWithdrawals(txCtx, tx, walletID); err != nil {
+				return fmt.Errorf("read pending withdrawals: %w", err)
+			}
 		}
+		plan, err := billing.PlanReversal(origAmount, currentBalance, pending)
+		if err != nil {
+			return err
+		}
+		nextBalance := plan.NextBalance
 
 		// 6. Insert compensating refund ledger row
 		refundDesc := fmt.Sprintf("استرداد معاملة #TX-%d: %s", transactionID, reason)
@@ -138,7 +145,7 @@ func (r *Repository) AdminRefundTransaction(
 			)
 			RETURNING id, wallet_id, type, amount, balance_after, reference_type, reference_id, description, created_at,
 			          reverses_transaction_id, refunded_by, refunded_at;
-		`, walletID, refundAmount, nextBalance, transactionID, refundDesc, transactionID, refBy).Scan(
+		`, walletID, plan.Delta, nextBalance, transactionID, refundDesc, transactionID, refBy).Scan(
 			&tRec.ID, &tRec.WalletID, &txTypeStr, &tRec.Amount, &tRec.BalanceAfter,
 			&tRec.ReferenceType, &tRec.ReferenceID, &tRec.Description, &tRec.CreatedAt,
 			&tRec.ReversesTransactionID, &tRec.RefundedBy, &tRec.RefundedAt,
@@ -179,7 +186,7 @@ func (r *Repository) AdminRefundTransaction(
 			},
 			After: map[string]string{
 				"balance":               nextBalance.String(),
-				"refund_amount":         refundAmount.String(),
+				"refund_amount":         plan.Delta.String(),
 				"refund_transaction_id": strconv.FormatInt(tRec.ID, 10),
 				"reverses_transaction":  strconv.FormatInt(transactionID, 10),
 				"reason":                reason,

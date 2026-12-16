@@ -109,3 +109,9 @@ its handler, the wallet debit (`DebitSessionPlanInTx`) and the purchase service 
 - **Not enforced.** `max_devices` is still not enforced anywhere. That is a separate ticket.
 
 **Behaviour change: staff role-assign paths keep the owner guards (security audit run 6).** `AssignPlatformRole` (the staff role-assign UI) now refuses self role changes, refuses changing another staff account unless the actor is the owner, and refuses granting `super_admin` unless the actor is the owner — the same rules `AdminAssignRole` already applied. `CreateStaffUser` refuses creating an owner account unless the actor is the owner.
+
+## Audit 2026-12 fixes (M3, L3, L4)
+
+- A locked account answers the right and the wrong password with the same invalid-credentials error on the JSON login.
+- `POST /auth/email/send-otp` answers a registered address exactly as a new one and emails the owner instead; the register form reports "already registered" only after the email token proves inbox ownership (when email verification is required).
+- A TOTP code is accepted once (`identity.user_mfa.last_totp_step`, migration 277) and a recovery code is consumed with a compare-and-swap, through the optional `MFAFactorStore` that the Postgres repository implements.

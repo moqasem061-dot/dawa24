@@ -17,9 +17,26 @@ import (
 	"github.com/moqasem061-dot/dawa24/internal/shared/i18n"
 )
 
-// ExecuteSQL executes an arbitrary SQL query against PostgreSQL with safety and logs the execution.
-// SQLConsoleRole is the database role console statements run as.
+// SQLConsoleRole is the role that holds the console's read-only grants
+// (migration 217). The console's LOGIN role is a member of it.
 const SQLConsoleRole = "dawa24_sql_console"
+
+// SQLConsoleNotConfigured is shown when SQL_CONSOLE_DATABASE_URL is not set.
+// The console then refuses every statement; it never runs on the
+// application's own connection.
+const SQLConsoleNotConfigured = "وحدة استعلامات SQL غير مُفعّلة: لم يُضبط SQL_CONSOLE_DATABASE_URL. " +
+	"The SQL console is not configured: SQL_CONSOLE_DATABASE_URL is not set."
+
+// ExecuteSQL executes a read-only SQL query on the console's own database
+// connection and logs the execution.
+//
+// The statement runs on a pool that logs in as a dedicated read-only role
+// (audit H5). It holds nothing the application role does not, and the
+// application role cannot be reached from it, so dynamic SQL that rewrites its
+// own role finds nothing wider to switch to. The statement does not run inside
+// database.AsSystem: the role bypasses row-level security by its own
+// attribute, and the system marker would only widen what a policy lets the
+// session see.
 
 func (r *Repository) ExecuteSQL(ctx context.Context, actorID *int64, actorName, query string) (*platformadmin.SQLQueryResult, error) {
 	result := &platformadmin.SQLQueryResult{
@@ -73,10 +90,8 @@ func (r *Repository) ExecuteSQL(ctx context.Context, actorID *int64, actorName, 
 		"password_hash",
 		"session_token",
 		"verification_token",
-		// The console role is applied with SET LOCAL ROLE on a connection whose
-		// login role is a member of it, so set_config('role', ...) inside a
-		// SELECT could switch back to the wider login role. U&"..." identifiers
-		// could spell set_config without matching this list.
+		// Courtesy only: the connection's role has nothing wider to switch to
+		// (audit H5), so a role change inside a SELECT gains nothing.
 		"set_config",
 		"u&",
 	}
@@ -87,15 +102,20 @@ func (r *Repository) ExecuteSQL(ctx context.Context, actorID *int64, actorName, 
 		}
 	}
 
+	if r.console == nil || !r.console.Connected() {
+		result.Error = SQLConsoleNotConfigured
+		return result, nil
+	}
+
 	start := time.Now()
 
-	// Execute inside a read-only, timed-out, rolling-back transaction
-	_ = r.db.InReadTx(database.AsSystem(ctx), func(txCtx context.Context, tx pgx.Tx) error {
-		// Set transaction read-only and statement timeout
-		// SET LOCAL ROLE: the statement runs as dawa24_sql_console, which is not
-		// a superuser and holds no credential tables or columns (migration 217).
+	// Execute inside a read-only, timed-out, rolling-back transaction on the
+	// console's own pool.
+	_ = r.console.InReadTx(ctx, func(txCtx context.Context, tx pgx.Tx) error {
+		// The login role is not a superuser and holds no credential tables or
+		// columns (migration 217, through its membership of the console role).
 		// The denylist above is a courtesy message; the role is the control.
-		if _, err := tx.Exec(txCtx, "SET LOCAL ROLE "+SQLConsoleRole+"; SET LOCAL transaction_read_only = on; SET LOCAL statement_timeout = '10s';"); err != nil {
+		if _, err := tx.Exec(txCtx, "SET LOCAL transaction_read_only = on; SET LOCAL statement_timeout = '10s';"); err != nil {
 			result.Error = i18n.TDefault("w4_mod.w4str_240_240") + err.Error()
 			return nil
 		}
@@ -157,10 +177,12 @@ func (r *Repository) ExecuteSQL(ctx context.Context, actorID *int64, actorName, 
 			result.Error = rows.Err().Error()
 		}
 		rows.Close()
-		// Backstop for the denylist: if the statement changed the effective role
-		// in any way the patterns missed, discard everything it returned.
-		var effective string
-		if err := tx.QueryRow(txCtx, "SELECT current_user").Scan(&effective); err != nil || effective != SQLConsoleRole {
+		// Backstop for the denylist: the statement must still run as the role the
+		// pool logged in as (or the console role it inherits from). Anything else
+		// means it changed its effective role, and what it returned is discarded.
+		var effective, login string
+		if err := tx.QueryRow(txCtx, "SELECT current_user::text, session_user::text").Scan(&effective, &login); err != nil ||
+			(effective != login && effective != SQLConsoleRole) {
 			result.Columns = []string{}
 			result.Rows = [][]any{}
 			result.Truncated = false

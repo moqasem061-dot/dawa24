@@ -29,3 +29,7 @@ Open: the conversation records no counterparty organization and the
 counterparty org is never added as a participant, so the supplier side of a
 new conversation cannot list it. `TestConversationVisibleToBothOrgsAndUnread`
 stays red until that is decided. See `remaining-batches-report.md`, batch 7.
+
+## Audit 2026-12 fixes (M7, M4)
+
+`chat.conversations.counterparty_org_id` (migration 272) records the organization a conversation is addressed to. It lists the thread, may read it and reply. Conversations created before the migration have no counterparty. The `USING (true)` policies are replaced by policies on the two organizations. Read state is upserted per user on `participants`.

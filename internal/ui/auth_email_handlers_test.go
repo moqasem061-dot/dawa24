@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/moqasem061-dot/dawa24/internal/modules/identity"
+	"github.com/moqasem061-dot/dawa24/internal/shared/apperr"
 )
 
 type emailLookupRepository struct {
@@ -24,18 +25,20 @@ func (r *emailLookupRepository) GetUserByEmail(context.Context, string) (*identi
 	return r.user, r.err
 }
 
-func TestSendEmailOTPRejectsAlreadyRegisteredAddress(t *testing.T) {
-	handler := emailOTPTestHandler(&emailLookupRepository{user: &identity.User{Email: "registered@example.com"}})
-	response := sendEmailOTPRequest(handler)
+// Audit L3: the endpoint answers a registered address exactly as it answers a
+// new one, so it cannot be used to find out who has an account.
+func TestSendEmailOTPDoesNotRevealARegisteredAddress(t *testing.T) {
+	registered := sendEmailOTPRequest(emailOTPTestHandler(&emailLookupRepository{user: &identity.User{Email: "registered@example.com"}}))
+	fresh := sendEmailOTPRequest(emailOTPTestHandler(&emailLookupRepository{err: apperr.NotFound("user")}))
 
-	if response.Code != http.StatusConflict {
-		t.Fatalf("status = %d, want %d; body: %s", response.Code, http.StatusConflict, response.Body.String())
+	if registered.Code != fresh.Code || registered.Code != http.StatusOK {
+		t.Fatalf("status registered=%d new=%d, want both 200", registered.Code, fresh.Code)
 	}
-	if !strings.Contains(response.Body.String(), `"already_registered"`) {
-		t.Fatalf("response = %s, want already_registered error", response.Body.String())
+	if registered.Body.String() != fresh.Body.String() {
+		t.Fatalf("responses differ:\nregistered: %s\nnew:        %s", registered.Body.String(), fresh.Body.String())
 	}
-	if !strings.Contains(response.Body.String(), "مسجل بالفعل") {
-		t.Fatalf("response = %s, want a readable duplicate-email message", response.Body.String())
+	if strings.Contains(registered.Body.String(), "already_registered") || strings.Contains(registered.Body.String(), "مسجل بالفعل") {
+		t.Fatalf("response still says the address is registered: %s", registered.Body.String())
 	}
 }
 

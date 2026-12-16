@@ -122,8 +122,12 @@ func (r *Repository) updateShipmentStatus(
 			return err
 		}
 		actor := actorOrZero(history.ChangedByUserID)
+		// Any move into an accepted state (confirmed, processing, shipped, delivered,
+		// ...) charges an uncharged wallet shipment, not only confirmation: the graph
+		// lets pending go straight to shipped (audit H3). chargeShipment skips a
+		// shipment already charged, so a later confirmation charges nothing.
 		if shipment := findOrderShipment(order, id); shipment != nil &&
-			to == commerce.StatusConfirmed && from != commerce.StatusConfirmed &&
+			from != to && commerce.ChargesWalletOnEntry(to) && shipment.WalletPaidAt == nil &&
 			commerce.IsWalletPayment(shipment.EffectivePaymentMethod(order.PaymentMethod)) {
 			if err := r.chargeShipment(txCtx, tx, order, shipment, walletUserID, actor); err != nil {
 				return err

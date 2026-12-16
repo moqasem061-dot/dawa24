@@ -76,7 +76,7 @@ func (r *Repository) refundWalletDebits(
 	if err := settleWalletPayment(ctx, tx, order.ID); err != nil {
 		return money.Zero, err
 	}
-	return credited, r.syncIntegratedPayment(ctx,tx,order)
+	return credited, r.syncIntegratedPayment(ctx, tx, order)
 }
 
 // refundLegacyDebit refunds a wallet order that was debited before per-shipment

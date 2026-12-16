@@ -96,9 +96,17 @@ func GenerateTOTPCode(secret string, t time.Time) (string, error) {
 // ValidateTOTP verifies a user-provided 6-digit code against the secret.
 // Allows ±1 step (±30 seconds) clock drift between client phone and server.
 func ValidateTOTP(secret, userCode string, t time.Time) bool {
+	_, ok := MatchTOTPStep(secret, userCode, t)
+	return ok
+}
+
+// MatchTOTPStep is ValidateTOTP that also returns the time step (the RFC 6238
+// counter) the code belongs to, so a caller can refuse a replay of a code that
+// has already been accepted (audit L4).
+func MatchTOTPStep(secret, userCode string, t time.Time) (int64, bool) {
 	cleanCode := strings.TrimSpace(userCode)
 	if len(cleanCode) != TOTPDigits {
-		return false
+		return 0, false
 	}
 
 	// Check current time step, previous step (-30s), and next step (+30s)
@@ -114,11 +122,11 @@ func ValidateTOTP(secret, userCode string, t time.Time) bool {
 			continue
 		}
 		if subtle.ConstantTimeCompare([]byte(cleanCode), []byte(validCode)) == 1 {
-			return true
+			return stepTime.Unix() / TOTPPeriodSeconds, true
 		}
 	}
 
-	return false
+	return 0, false
 }
 
 // GenerateRecoveryCodes generates 8 cryptographically secure 8-character single-use recovery codes.

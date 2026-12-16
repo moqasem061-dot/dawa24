@@ -68,7 +68,7 @@ type Repository interface {
 	ListDepositRequestsByUser(ctx context.Context, userID int64, limit, offset int) ([]*WalletDeposit, error)
 	ListDepositRequestsByUserWithStatus(ctx context.Context, userID int64, status string, limit, offset int) ([]*WalletDeposit, error)
 	AdminListDetailedDeposits(ctx context.Context, filter DepositFilter) ([]*AdminWalletDepositView, int, error)
-	AdminApproveDepositRequest(ctx context.Context, depositID int64, reviewerID int64) (*WalletDeposit, *WalletTransaction, error)
+	AdminApproveDepositRequest(ctx context.Context, depositID int64, reviewerID int64, pin DepositReviewPin) (*WalletDeposit, *WalletTransaction, error)
 	AdminRejectDepositRequest(ctx context.Context, depositID int64, reviewerID int64, reason string) (*WalletDeposit, error)
 
 	CreateWithdrawalRequest(ctx context.Context, w *WalletWithdrawal) error

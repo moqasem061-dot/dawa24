@@ -291,45 +291,32 @@ func (s *Service) GetSponsorshipRequestByID(ctx context.Context, id int64) (*Spo
 // gives the reserved credit back.
 //
 // The credit is taken when the request is submitted, so cancelling has to
-// return it — exactly as rejection does. Without the refund a vendor who
-// changed their mind simply lost the credit, with nothing in the UI to say so.
+// return it, exactly as rejection does. The withdrawal and the refund happen in
+// one repository transaction, and the refund runs only when that call actually
+// moved the request out of pending: cancelling twice refunds once (audit H1).
+// A refund that fails rolls the cancel back, so the vendor can retry rather
+// than lose the credit.
 func (s *Service) CancelSponsorshipRequest(ctx context.Context, id int64) error {
 	orgID, ok := database.TenantFrom(ctx)
 	if !ok {
 		return database.ErrNoTenant
 	}
 
-	// Read it before cancelling: afterwards it is no longer pending and the
-	// reservation it held cannot be identified.
 	sr, err := s.repo.GetSponsorshipRequestByID(database.AsSystem(ctx), id)
 	if err != nil {
 		return err
 	}
-	if sr.OrganizationID != orgID {
+	if sr == nil || sr.OrganizationID != orgID {
+		return apperr.NotFound("sponsorship_request")
+	}
+	if sr.Status != SRSPending || sr.AdminStatus != AdminPending {
 		return apperr.NotFound("sponsorship_request")
 	}
 
 	if err := s.repo.CancelSponsorshipRequest(ctx, id, orgID); err != nil {
 		return err
 	}
-
-	if sr.PurchaseID != nil && sr.CreditsUsed > 0 {
-		if _, err := s.repo.ConsumeSponsorshipCredits(database.AsSystem(ctx), ConsumeCredits{
-			OrganizationID: sr.OrganizationID,
-			PurchaseID:     *sr.PurchaseID,
-			Credits:        sr.CreditsUsed,
-			Refund:         true,
-			Reason:         CreditSponsorshipRejected,
-			EntityType:     string(sr.ItemType),
-			EntityID:       &sr.ID,
-			Note:           i18n.TDefault("promo.credits.note.request_cancelled"),
-		}); err != nil {
-			// The request is already cancelled; a failed refund is a balance
-			// discrepancy someone has to see, not a silent loss.
-			s.log.ErrorContext(ctx, "sponsorship cancel: credit refund failed",
-				"error", err, "request_id", id, "purchase_id", *sr.PurchaseID)
-		}
-	}
+	s.log.InfoContext(ctx, "sponsorship request cancelled", "request_id", id)
 	return nil
 }
 

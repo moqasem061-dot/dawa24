@@ -99,3 +99,9 @@ The `promo` bounded context handles promotional campaigns, vendor discount confi
   transaction. The debit runs in the purchase's transaction (`WalletDebiter` receives the transaction).
   A paid package with no debiter wired is refused. It is never free.
 - Tests: `test/integration/sponsorship_reserve_test.go` (eight vendors race three credits, 20 rounds).
+
+## Audit 2026-12 fixes (H1, M2, H4, L1, L2, L13)
+
+- Cancel and reject withdraw a sponsorship request and refund its credit in one transaction, only when the guarded UPDATE matched one row. A cancelled request has `admin_status='cancelled'` (migration 276), so it can never match again. Migration 276 adds a unique index on refund ledger entries per request.
+- Vendor ad edits (web and JSON API) share one rule in `Service.UpdateAd`: dates, duration, `is_active` and `admin_status` always come from the stored row; an approved ad's change goes through `SubmitAdEditRequest`. Create ignores caller dates and accepts only the priced durations (7, 15, 30, 60). `target_url` must be a local path. An ad with no organization (platform ad) cannot be edited by a vendor.
+- Vendor branch Google Maps links go through `mapsurl.Clean`; the two links are rendered with `templ.URL`.

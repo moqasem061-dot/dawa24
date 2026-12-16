@@ -46,7 +46,7 @@ func TestAdminDepositRejectionPersistsWithoutCreditingWallet(t *testing.T) {
 	if _, err := repo.AdminRejectDepositRequest(ctx, deposit.ID, testBillingUserID, "again"); err == nil {
 		t.Fatal("rejected twice")
 	}
-	if _, _, err := repo.AdminApproveDepositRequest(ctx, deposit.ID, testBillingUserID); err == nil {
+	if _, _, err := repo.AdminApproveDepositRequest(ctx, deposit.ID, testBillingUserID, billing.DepositReviewPin{Amount: deposit.Amount, UpdatedAt: deposit.UpdatedAt}); err == nil {
 		t.Fatal("approved rejected deposit")
 	}
 	err = db.InReadTx(ctx, func(ctx context.Context, tx pgx.Tx) error {

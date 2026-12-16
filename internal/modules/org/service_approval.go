@@ -45,6 +45,44 @@ func (s *Service) RegisterOrganization(ctx context.Context, input RegisterOrgInp
 	return o, nil
 }
 
+// RegisterOrganizationForCreator is the self-service form of
+// RegisterOrganization, used by the JSON API (audit L12).
+//
+// The caller becomes the new company's owner, so the company is never
+// ownerless. Credit limit and payment terms are platform decisions made at
+// approval, so whatever the caller sent is discarded. A user who already
+// belongs to an organization, and platform staff, cannot found one here: this
+// is the onboarding path for a new account, not a way to mint extra tenants.
+func (s *Service) RegisterOrganizationForCreator(ctx context.Context, creatorUserID int64, isStaff bool, input RegisterOrgInput) (*Organization, error) {
+	if creatorUserID <= 0 {
+		return nil, apperr.Unauthorized()
+	}
+	if isStaff {
+		return nil, apperr.Forbidden("org.register_staff", "Platform staff cannot register a company for themselves.")
+	}
+	existing, err := s.repo.MemberOrganizations(ctx, creatorUserID)
+	if err != nil {
+		return nil, err
+	}
+	if len(existing) > 0 {
+		return nil, apperr.Conflict("org.already_member", "This account already belongs to an organization.")
+	}
+	input.CreditLimit = money.Zero
+	input.PaymentTermsDays = 0
+	o, err := s.RegisterOrganization(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := s.AddMemberByRoleKey(ctx, o.ID, creatorUserID, "org_owner"); err != nil {
+		// Do not leave an ownerless pending company behind.
+		if delErr := s.repo.DeleteOrganization(ctx, o.ID); delErr != nil {
+			s.log.ErrorContext(ctx, "register org: roll back ownerless org", "org_id", o.ID, "error", delErr)
+		}
+		return nil, err
+	}
+	return o, nil
+}
+
 // ApproveOrganization approves an organization tenant.
 func (s *Service) ApproveOrganization(ctx context.Context, id int64) error {
 	forgetOrganization(ctx, id)

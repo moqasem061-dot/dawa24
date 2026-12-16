@@ -78,6 +78,11 @@ const (
 	AdminPending  AdminStatus = "pending"
 	AdminApproved AdminStatus = "approved"
 	AdminRejected AdminStatus = "rejected"
+	// AdminCancelled marks a sponsorship request the vendor withdrew before
+	// review. It takes the row out of the pending queue for good, so neither a
+	// second cancel nor a later admin decision can match it and refund again
+	// (audit H1/M2). Allowed by migration 276.
+	AdminCancelled AdminStatus = "cancelled"
 )
 
 // PurchaseStatus tracks the lifecycle of a sponsorship package purchase.
@@ -178,4 +183,33 @@ func ComputeCTR(impressions, clicks int64) float64 {
 		return 0
 	}
 	return float64(clicks) / float64(impressions) * 100
+}
+
+// WithdrawalRefund is the credit movement that gives back what a sponsorship
+// request reserved when it is cancelled or rejected, and whether there is one.
+//
+// rowsAffected is the count from the status UPDATE that withdrew the request,
+// run in the same transaction. Only the call that actually moved the request
+// out of a refundable state may refund: a repeated cancel, a second reject, or a
+// reject after a cancel all affect zero rows and so refund nothing (audit H1,
+// M2). The unique index from migration 276 is the database's own backstop.
+func WithdrawalRefund(
+	rowsAffected int64, orgID, requestID int64, purchaseID *int64, credits int,
+	itemType SponsorshipItemType, actor *int64, note string,
+) (ConsumeCredits, bool) {
+	if rowsAffected != 1 || purchaseID == nil || *purchaseID <= 0 || credits <= 0 {
+		return ConsumeCredits{}, false
+	}
+	id := requestID
+	return ConsumeCredits{
+		OrganizationID: orgID,
+		PurchaseID:     *purchaseID,
+		Credits:        credits,
+		Refund:         true,
+		Reason:         CreditSponsorshipRejected,
+		EntityType:     string(itemType),
+		EntityID:       &id,
+		ActorUserID:    actor,
+		Note:           note,
+	}, true
 }

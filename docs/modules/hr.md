@@ -16,3 +16,7 @@ The `hr` bounded context manages organization employee rosters, compensation str
 
 1. **Exact Salary Calculations:** Salaries use `money.Amount` minor unit arithmetic.
 2. **Tenant Isolation:** Staff rosters and branch work schedules are enforced per-tenant with `FORCE ROW LEVEL SECURITY`.
+
+## Audit 2026-12 fixes (M10)
+
+The employee and work-time reads need a team-view permission (`vendor.team.view`, `pharmacy.team.view`, `hr.job.manage` or `hr.admin`); salaries are returned as zero unless the caller holds a team-update or HR-manage permission.

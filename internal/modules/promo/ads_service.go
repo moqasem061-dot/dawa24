@@ -19,6 +19,9 @@ func (s *Service) CreateAd(ctx context.Context, a *Ad) (*Ad, error) {
 	if !ok {
 		return nil, database.ErrNoTenant
 	}
+	if err := ValidateAdTargetURL(a.TargetURL); err != nil {
+		return nil, err
+	}
 	a.OrganizationID = &orgID
 	a.AdminStatus = AdminPending
 	a.IsActive = false
@@ -62,15 +65,15 @@ func (s *Service) CreateAd(ctx context.Context, a *Ad) (*Ad, error) {
 	}
 	a.AdPlanID = nil
 
-	if a.DurationDays <= 0 {
+	// The run starts now and lasts one of the priced durations. A start or
+	// expiry date supplied by the caller is ignored (audit H4).
+	switch a.DurationDays {
+	case 7, 15, 30, 60:
+	default:
 		a.DurationDays = 30
 	}
-	if a.ExpiresAt.IsZero() {
-		a.ExpiresAt = time.Now().UTC().Add(time.Duration(a.DurationDays) * 24 * time.Hour)
-	}
-	if a.StartsAt.IsZero() {
-		a.StartsAt = time.Now().UTC()
-	}
+	a.StartsAt = time.Now().UTC()
+	a.ExpiresAt = a.StartsAt.Add(time.Duration(a.DurationDays) * 24 * time.Hour)
 	if err := s.repo.CreateAd(ctx, a); err != nil {
 		// The credit was reserved before the ad was written, so a failed
 		// write has to give it back. A refund that itself fails leaves the
@@ -95,6 +98,13 @@ func (s *Service) CreateAd(ctx context.Context, a *Ad) (*Ad, error) {
 }
 
 // UpdateAd updates an existing ad owned by the vendor's organization.
+//
+// What a vendor may change is limited to the ad's content. Dates, duration and
+// the active flag belong to the paid, reviewed ad, so they are always taken
+// from the stored row and never from the caller (audit H4). An approved ad is
+// live: a content change goes through the edit-request review and the live ad
+// keeps running unchanged until staff approve it; nothing is written to the ad
+// row directly. Both the web form and the JSON API reach this one rule.
 func (s *Service) UpdateAd(ctx context.Context, a *Ad) error {
 	orgID, ok := database.TenantFrom(ctx)
 	if !ok {
@@ -104,7 +114,7 @@ func (s *Service) UpdateAd(ctx context.Context, a *Ad) error {
 	if err != nil {
 		return err
 	}
-	if existing.OrganizationID == nil || *existing.OrganizationID != orgID {
+	if existing == nil || existing.OrganizationID == nil || *existing.OrganizationID != orgID {
 		return apperr.NotFound("ad")
 	}
 	if a.Title == "" && a.TitleAr != "" {
@@ -116,7 +126,47 @@ func (s *Service) UpdateAd(ctx context.Context, a *Ad) error {
 	if a.Title == "" {
 		return apperr.Validation("ad.title_required", i18n.TDefault("w4_mod.w4str_242_242"), nil)
 	}
+	if err := ValidateAdTargetURL(a.TargetURL); err != nil {
+		return err
+	}
+
+	// Fields the vendor never controls.
+	a.OrganizationID = existing.OrganizationID
+	a.AdminStatus = existing.AdminStatus
+	a.IsActive = existing.IsActive
+	a.StartsAt = existing.StartsAt
+	a.ExpiresAt = existing.ExpiresAt
+	a.DurationDays = existing.DurationDays
+	a.AdPlanID = existing.AdPlanID
+
+	if existing.AdminStatus == AdminApproved {
+		return s.repo.SubmitAdEditRequest(database.AsSystem(ctx), a.ID, &AdPendingChanges{
+			TitleAr:         a.TitleAr,
+			TitleEn:         a.TitleEn,
+			AdTextAr:        a.AdTextAr,
+			AdTextEn:        a.AdTextEn,
+			MediaType:       a.MediaType,
+			MediaURL:        a.MediaURL,
+			ThumbnailURL:    a.ThumbnailURL,
+			Position:        a.Position,
+			TargetURL:       a.TargetURL,
+			ClickTargetType: a.ClickTargetType,
+			ClickTargetID:   a.ClickTargetID,
+			SubmittedAt:     time.Now(),
+		})
+	}
 	return s.repo.UpdateAd(ctx, a)
+}
+
+// ValidateAdTargetURL accepts an empty destination or a same-site path. The
+// destination is rendered as a link in the admin review and redirected to by
+// /ads/click, so a javascript: or off-site URL is refused when it is written
+// (audit L1).
+func ValidateAdTargetURL(u string) error {
+	if u == "" || isLocalPath(u) {
+		return nil
+	}
+	return apperr.Validation("ad.target_url_invalid", i18n.TDefault("promo.ad.target_url_invalid"), nil)
 }
 
 // AdminToggleAd allows platform staff to toggle an ad's active state without tenant constraints.
@@ -192,6 +242,23 @@ func (s *Service) SubmitAdEditRequest(ctx context.Context, id int64, changes *Ad
 	}
 	if changes == nil {
 		return apperr.Validation("changes.required", "Changes payload is required", nil)
+	}
+	if err := ValidateAdTargetURL(changes.TargetURL); err != nil {
+		return err
+	}
+	// A vendor may edit only its own ad. A platform ad has no organization and
+	// matches nobody (audit L13); the lookup is system-scoped because the ad
+	// row is not tenant-readable, and the comparison is done here.
+	orgID, ok := database.TenantFrom(ctx)
+	if !ok {
+		return database.ErrNoTenant
+	}
+	existing, err := s.repo.GetAdByID(database.AsSystem(ctx), id)
+	if err != nil {
+		return err
+	}
+	if existing == nil || existing.OrganizationID == nil || *existing.OrganizationID != orgID {
+		return apperr.NotFound("ad")
 	}
 	changes.SubmittedAt = time.Now()
 	return s.repo.SubmitAdEditRequest(database.AsSystem(ctx), id, changes)

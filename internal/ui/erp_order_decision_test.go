@@ -40,6 +40,7 @@ type erpDecisionCommerce struct {
 	to       commerce.OrderStatus
 	history  commerce.OrderStatusHistory
 	hookSet  bool
+	payer    int64 // walletUserID the transition was asked to charge
 }
 
 func (r *erpDecisionCommerce) GetShipmentByID(_ context.Context, id int64) (*commerce.OrderShipment, error) {
@@ -53,8 +54,8 @@ func (r *erpDecisionCommerce) GetOrderByID(_ context.Context, _ int64) (*commerc
 	return r.order, nil
 }
 
-func (r *erpDecisionCommerce) UpdateShipmentStatusWithWallet(_ context.Context, _ int64, _, to commerce.OrderStatus, history commerce.OrderStatusHistory, _ int64, hook commerce.ShipmentTxHook) error {
-	r.written, r.to, r.history, r.hookSet = true, to, history, hook != nil
+func (r *erpDecisionCommerce) UpdateShipmentStatusWithWallet(_ context.Context, _ int64, _, to commerce.OrderStatus, history commerce.OrderStatusHistory, walletUserID int64, hook commerce.ShipmentTxHook) error {
+	r.written, r.to, r.history, r.hookSet, r.payer = true, to, history, hook != nil, walletUserID
 	return nil
 }
 
@@ -294,5 +295,59 @@ func TestErpDecideForAnotherOrganizationIsNotFound(t *testing.T) {
 	}
 	if repo.written {
 		t.Fatal("another organization's shipment was changed")
+	}
+}
+
+// Audit H3 with the ERP decider: confirming a wallet shipment hands the commerce
+// transaction the buyer's wallet to charge; rejecting one charges nothing.
+func TestErpDecideWalletConfirmChargesAndRejectDoesNot(t *testing.T) {
+	balance := money.FromMinor(500000)
+	h, repo, _ := erpDecisionHandler(t, commerce.StatusPending, "wallet", &balance)
+	res, err := h.ErpDecideShipment(context.Background(), erpDecisionFor("confirmed", ""))
+	if err != nil || res.Result != "confirmed" {
+		t.Fatalf("confirm: %+v %v", res, err)
+	}
+	if repo.payer != erpDecisionBuyer {
+		t.Fatalf("charged wallet user = %d, want the buyer %d", repo.payer, erpDecisionBuyer)
+	}
+
+	h, repo, _ = erpDecisionHandler(t, commerce.StatusPending, "wallet", &balance)
+	res, err = h.ErpDecideShipment(context.Background(), erpDecisionFor("rejected", "out of stock"))
+	if err != nil || res.Result != "rejected" || repo.to != commerce.StatusCancelled {
+		t.Fatalf("reject: %+v %v to=%q", res, err, repo.to)
+	}
+	if repo.payer != 0 {
+		t.Fatalf("a rejection asked to charge wallet user %d", repo.payer)
+	}
+}
+
+// Audit H3: which transitions of which shipments need the payer resolved.
+func TestWalletChargeDue(t *testing.T) {
+	paid := time.Now()
+	wallet := &commerce.Order{PaymentMethod: "wallet", PaymentStatus: commerce.PaymentAuthorized}
+	cash := &commerce.Order{PaymentMethod: "cash_on_delivery", PaymentStatus: commerce.PaymentUnpaid}
+	tests := []struct {
+		name  string
+		order *commerce.Order
+		sh    *commerce.OrderShipment
+		to    commerce.OrderStatus
+		want  bool
+	}{
+		{"pending to confirmed", wallet, &commerce.OrderShipment{Status: commerce.StatusPending}, commerce.StatusConfirmed, true},
+		{"pending straight to shipped", wallet, &commerce.OrderShipment{Status: commerce.StatusPending}, commerce.StatusShipped, true},
+		{"on hold straight to shipped", wallet, &commerce.OrderShipment{Status: commerce.StatusOnHold}, commerce.StatusShipped, true},
+		{"pending to processing", wallet, &commerce.OrderShipment{Status: commerce.StatusPending}, commerce.StatusProcessing, true},
+		{"pending to delivered", wallet, &commerce.OrderShipment{Status: commerce.StatusPending}, commerce.StatusDelivered, true},
+		{"pending to on hold", wallet, &commerce.OrderShipment{Status: commerce.StatusPending}, commerce.StatusOnHold, false},
+		{"pending to cancelled", wallet, &commerce.OrderShipment{Status: commerce.StatusPending}, commerce.StatusCancelled, false},
+		{"already charged shipment shipping", wallet, &commerce.OrderShipment{Status: commerce.StatusConfirmed, WalletPaidAt: &paid}, commerce.StatusShipped, false},
+		{"cash order never charges", cash, &commerce.OrderShipment{Status: commerce.StatusPending}, commerce.StatusShipped, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := walletChargeDue(tt.order, tt.sh, tt.to); got != tt.want {
+				t.Fatalf("walletChargeDue = %v, want %v", got, tt.want)
+			}
+		})
 	}
 }

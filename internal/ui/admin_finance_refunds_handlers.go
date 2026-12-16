@@ -48,7 +48,7 @@ func (h *UIHandler) AdminTransactionRefundSubmit(w http.ResponseWriter, r *http.
 
 	// Dispatch notification asynchronously
 	if refundTx != nil {
-		go func() {
+		h.safeGo("notify-wallet-transaction-refund", func() {
 			bgCtx := context.Background()
 			wallet, err := h.billSvc.GetWalletByID(bgCtx, refundTx.WalletID)
 			if err == nil && wallet != nil {
@@ -56,9 +56,9 @@ func (h *UIHandler) AdminTransactionRefundSubmit(w http.ResponseWriter, r *http.
 				if wallet.OrganizationID != nil {
 					orgID = *wallet.OrganizationID
 				}
-				h.notifyWalletTransactionRefund(bgCtx, wallet.UserID, orgID, txID, refundTx.Amount, reason)
+				h.notifyWalletTransactionRefund(bgCtx, wallet.UserID, orgID, txID, refundTx.Amount.Abs(), reason)
 			}
-		}()
+		})
 	}
 
 	h.redirectWithNotice(w, r, "/admin/finance/transactions?tab=transactions", "success", i18n.T(lang, "admin.finance.refund_success"))

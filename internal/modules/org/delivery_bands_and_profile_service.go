@@ -28,8 +28,9 @@ func (s *Service) DeleteOrganization(ctx context.Context, id int64) error {
 	return s.repo.DeleteOrganization(ctx, id)
 }
 
-// UpdateMemberRole changes a member role.
-
+// UpdateMemberRole changes a member role with no authorization rules: it
+// writes the role key as given. Request handlers must use
+// UpdateMemberRoleGuarded instead (audit H6); this stays for system callers.
 func (s *Service) UpdateMemberRole(ctx context.Context, orgID, userID int64, role string) error {
 	return s.repo.UpdateMemberRole(ctx, orgID, userID, role)
 }

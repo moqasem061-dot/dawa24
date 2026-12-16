@@ -295,8 +295,7 @@ func (h *UIHandler) transitionVendorShipmentBy(
 	}
 
 	var walletUserID int64
-	if to == commerce.StatusConfirmed && shipment.Status != commerce.StatusConfirmed &&
-		commerce.IsWalletPayment(order.PaymentMethod) && order.PaymentStatus != commerce.PaymentPaid {
+	if walletChargeDue(order, shipment, to) {
 		uid, err := h.prepareWalletShipmentCharge(ctx, order, shipment)
 		if err != nil {
 			return err
@@ -320,6 +319,17 @@ func (h *UIHandler) transitionVendorShipmentBy(
 		h.notifyOrderStatusChanged(context.Background(), order, shipmentID, to, vendorName, buyerNote)
 	})
 	return nil
+}
+
+// walletChargeDue reports whether moving shipment to status to charges the buyer's
+// wallet: any first move into an accepted state (confirmed, processing, shipped,
+// delivered, ...) of an uncharged wallet shipment, not only confirmation (audit
+// H3). The commerce repository applies the same rule and is the authority; this
+// only decides whether to resolve the payer and pre-check the balance.
+func walletChargeDue(order *commerce.Order, shipment *commerce.OrderShipment, to commerce.OrderStatus) bool {
+	return shipment.Status != to && commerce.ChargesWalletOnEntry(to) && shipment.WalletPaidAt == nil &&
+		commerce.IsWalletPayment(shipment.EffectivePaymentMethod(order.PaymentMethod)) &&
+		order.PaymentStatus != commerce.PaymentPaid
 }
 
 // supplierOrder loads an order this supplier ships part of.

@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/moqasem061-dot/dawa24/internal/modules/chat"
+	"github.com/moqasem061-dot/dawa24/internal/platform/authctx"
 	"github.com/moqasem061-dot/dawa24/internal/platform/database"
 	"github.com/moqasem061-dot/dawa24/internal/shared/i18n"
 )
@@ -24,14 +25,14 @@ func NewRepository(db *database.DB) *Repository {
 // CreateConversation inserts a conversation row.
 //
 // The live schema (migration 049) has: title, context_type, context_id,
-// organization_id, created_by. It does NOT have counterparty_org_id, subject,
-// status, or last_message_at — those were in the v1 schema (036) which was
-// dropped by migration 045.
+// organization_id, created_by, plus counterparty_org_id since migration 272.
+// It does NOT have subject, status, or last_message_at — those were in the v1
+// schema (036) which was dropped by migration 045.
 func (r *Repository) CreateConversation(ctx context.Context, c *chat.Conversation) error {
 	return r.db.InTx(ctx, func(txCtx context.Context, tx pgx.Tx) error {
 		const query = `
-			INSERT INTO chat.conversations (organization_id, title, context_type, context_id, created_by)
-			VALUES ($1, $2, $3, $4, $5)
+			INSERT INTO chat.conversations (organization_id, counterparty_org_id, title, context_type, context_id, created_by)
+			VALUES ($1, $2, $3, $4, $5, $6)
 			RETURNING id, public_id, created_at, updated_at;
 		`
 		// Map domain Subject (i18n.Text) to the flat title column.
@@ -39,8 +40,12 @@ func (r *Repository) CreateConversation(ctx context.Context, c *chat.Conversatio
 		if title == "" {
 			title = c.Subject.Get(i18n.EN)
 		}
+		var counterparty *int64
+		if c.CounterpartyOrgID > 0 {
+			counterparty = &c.CounterpartyOrgID
+		}
 		return tx.QueryRow(txCtx, query,
-			c.OrganizationID, title, string(c.ContextType), c.ContextID, c.CreatedByUserID,
+			c.OrganizationID, counterparty, title, string(c.ContextType), c.ContextID, c.CreatedByUserID,
 		).Scan(&c.ID, &c.PublicID, &c.CreatedAt, &c.UpdatedAt)
 	})
 }
@@ -50,14 +55,14 @@ func (r *Repository) GetConversationByID(ctx context.Context, id int64) (*chat.C
 	var c chat.Conversation
 	err := r.db.InReadTx(ctx, func(txCtx context.Context, tx pgx.Tx) error {
 		const query = `
-			SELECT id, public_id, COALESCE(organization_id, 0), title,
+			SELECT id, public_id, COALESCE(organization_id, 0), COALESCE(counterparty_org_id, 0), title,
 			       context_type, context_id, COALESCE(created_by, 0),
 			       created_at, updated_at
 			FROM chat.conversations WHERE id = $1 AND deleted_at IS NULL;
 		`
 		var title, ctxType string
 		err := tx.QueryRow(txCtx, query, id).Scan(
-			&c.ID, &c.PublicID, &c.OrganizationID, &title,
+			&c.ID, &c.PublicID, &c.OrganizationID, &c.CounterpartyOrgID, &title,
 			&ctxType, &c.ContextID, &c.CreatedByUserID,
 			&c.CreatedAt, &c.UpdatedAt,
 		)
@@ -82,18 +87,19 @@ func (r *Repository) GetConversationByID(ctx context.Context, id int64) (*chat.C
 
 // ListConversationsForOrg returns the org's threads newest-first.
 //
-// The v2 schema has no counterparty_org_id. Conversations for an org are found
-// through the participants table, or by organization_id on the conversation.
+// A conversation belongs to an org when the org started it, is its
+// counterparty, or has a participant on it.
 func (r *Repository) ListConversationsForOrg(ctx context.Context, orgID int64, limit, offset int) ([]*chat.Conversation, error) {
 	var list []*chat.Conversation
 	err := r.db.InReadTx(ctx, func(txCtx context.Context, tx pgx.Tx) error {
 		const query = `
-			SELECT c.id, c.public_id, COALESCE(c.organization_id, 0), c.title,
+			SELECT c.id, c.public_id, COALESCE(c.organization_id, 0), COALESCE(c.counterparty_org_id, 0), c.title,
 			       c.context_type, c.context_id, COALESCE(c.created_by, 0),
 			       c.created_at, c.updated_at
 			FROM chat.conversations c
 			WHERE c.deleted_at IS NULL
 			  AND (c.organization_id = $1
+			       OR c.counterparty_org_id = $1
 			       OR EXISTS (SELECT 1 FROM chat.participants p WHERE p.conversation_id = c.id AND p.organization_id = $1))
 			ORDER BY c.updated_at DESC
 			LIMIT $2 OFFSET $3;
@@ -110,7 +116,7 @@ func (r *Repository) ListConversationsForOrg(ctx context.Context, orgID int64, l
 			var c chat.Conversation
 			var title, ctxType string
 			if err := rows.Scan(
-				&c.ID, &c.PublicID, &c.OrganizationID, &title,
+				&c.ID, &c.PublicID, &c.OrganizationID, &c.CounterpartyOrgID, &title,
 				&ctxType, &c.ContextID, &c.CreatedByUserID,
 				&c.CreatedAt, &c.UpdatedAt,
 			); err != nil {
@@ -215,17 +221,25 @@ func (r *Repository) ListMessages(ctx context.Context, conversationID int64, lim
 	return list, err
 }
 
-// MarkConversationRead updates the participant's last_read_at timestamp.
+// MarkConversationRead records that the caller's organization has read the
+// conversation up to now.
 //
-// The v2 schema tracks read state on participants.last_read_at, not on
-// individual messages.
+// Read state lives on participants.last_read_at. The counterparty has no
+// participant row until it first opens the thread, so the reader is upserted
+// rather than only updated.
 func (r *Repository) MarkConversationRead(ctx context.Context, conversationID, orgID int64) error {
+	userID, err := authctx.UserID(ctx)
+	if err != nil || userID <= 0 {
+		return nil // no reader to record; nothing to mark
+	}
 	return r.db.InTx(ctx, func(txCtx context.Context, tx pgx.Tx) error {
 		const query = `
-			UPDATE chat.participants SET last_read_at = now()
-			WHERE conversation_id = $1 AND organization_id = $2;
+			INSERT INTO chat.participants (conversation_id, user_id, organization_id, last_read_at)
+			VALUES ($1, $2, $3, now())
+			ON CONFLICT ON CONSTRAINT chat_participant_unique
+			DO UPDATE SET last_read_at = now(), organization_id = EXCLUDED.organization_id;
 		`
-		_, err := tx.Exec(txCtx, query, conversationID, orgID)
+		_, err := tx.Exec(txCtx, query, conversationID, userID, orgID)
 		return err
 	})
 }
@@ -237,13 +251,23 @@ func (r *Repository) MarkConversationRead(ctx context.Context, conversationID, o
 func (r *Repository) CountUnread(ctx context.Context, orgID int64) (int, error) {
 	var count int
 	err := r.db.InReadTx(ctx, func(txCtx context.Context, tx pgx.Tx) error {
+		// Conversations the org belongs to as creator or counterparty, with the
+		// newest time any of its members read them. An org that has never opened
+		// a thread has no participant row, so the thread counts as unread.
 		const query = `
 			SELECT COUNT(DISTINCT m.conversation_id)
 			FROM chat.messages m
-			JOIN chat.participants p ON p.conversation_id = m.conversation_id AND p.organization_id = $1
-			WHERE m.sender_org_id IS DISTINCT FROM $1
+			JOIN chat.conversations c ON c.id = m.conversation_id AND c.deleted_at IS NULL
+			LEFT JOIN LATERAL (
+				SELECT max(p.last_read_at) AS read_at
+				FROM chat.participants p
+				WHERE p.conversation_id = c.id AND p.organization_id = $1
+			) rd ON true
+			WHERE (c.organization_id = $1 OR c.counterparty_org_id = $1
+			       OR EXISTS (SELECT 1 FROM chat.participants px WHERE px.conversation_id = c.id AND px.organization_id = $1))
+			  AND m.sender_org_id IS DISTINCT FROM $1
 			  AND m.deleted_at IS NULL
-			  AND (p.last_read_at IS NULL OR m.created_at > p.last_read_at);
+			  AND (rd.read_at IS NULL OR m.created_at > rd.read_at);
 		`
 		return tx.QueryRow(txCtx, query, orgID).Scan(&count)
 	})

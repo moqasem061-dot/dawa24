@@ -32,8 +32,8 @@ LIMIT $5`
 // linked product of each offer (plan.md E10, through linkedProductsAsSystem).
 func (r *Repository) ListProductLinks(ctx context.Context, orgID, integrationID int64, f erp.LinkFilter) ([]erp.LinkedOffer, error) {
 	limit := f.Limit
-	if limit <= 0 || limit > 5000 {
-		limit = 1000
+	if limit <= 0 || limit > erp.SyncItemsPageMax {
+		limit = erp.SyncItemsPageMax
 	}
 	var out []erp.LinkedOffer
 	err := r.db.InReadTx(database.WithTenant(ctx, orgID), func(ctx context.Context, tx pgx.Tx) error {

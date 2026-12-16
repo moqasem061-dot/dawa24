@@ -15,12 +15,15 @@ import (
 // buyer organization under WithTenant; it reads them here as system, and every
 // row is pinned to the supplier by s.organization_id = $1 (trap 2). The branch
 // join also requires the branch to belong to the buyer organization. The
-// import state is computed from the stored acknowledgement of this shipment;
-// a shipment that ended (cancelled, rejected, failed, returned, refunded) before
-// the ERP ever imported it is 'closed', so state=new never lists it.
+// import state is computed from the stored acknowledgement of this shipment.
+// Before any acknowledgement, only a shipment still waiting for the supplier's
+// decision (pending) is 'new'; one that ended (cancelled, rejected, failed,
+// returned, refunded) is 'closed', and one already decided and moving
+// (confirmed, processing, shipped, ...) is 'changed', so state=new never
+// repeats an order that was accepted or rejected, on the website or here.
 const salesHeaderInner = `
 SELECT s.id, s.order_id, o.order_number, s.shipment_number, s.status,
-       CASE WHEN i.acked_status IS NULL AND s.status IN ('cancelled','rejected','failed','returned','refunded') THEN 'closed' WHEN i.acked_status IS NULL THEN 'new' WHEN i.acked_status = s.status AND (i.payment_changed_at IS NULL OR i.payment_changed_at <= i.acked_at) THEN 'imported' ELSE 'changed' END AS import_state,
+       CASE WHEN i.acked_status IS NULL AND s.status = 'pending' THEN 'new' WHEN i.acked_status IS NULL AND s.status IN ('cancelled','rejected','failed','returned','refunded') THEN 'closed' WHEN i.acked_status IS NULL THEN 'changed' WHEN i.acked_status = s.status AND (i.payment_changed_at IS NULL OR i.payment_changed_at <= i.acked_at) THEN 'imported' ELSE 'changed' END AS import_state,
        o.payment_method, o.payment_status, COALESCE(o.notes, ''),
        COALESCE(i.erp_reference, ''), i.acked_at,
        o.created_at, o.updated_at,

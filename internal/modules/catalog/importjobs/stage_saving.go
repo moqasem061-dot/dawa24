@@ -169,7 +169,7 @@ func (w *StageWorker) stageSavingProducts(ctx context.Context, run *importrun.Ru
 			unlinkedCount++
 		}
 
-		rowTotalMinor := int64(qty * float64(priceMinor))
+		rowTotalMinor := savingRowTotalMinor(qty, priceMinor)
 		totalQty += qty
 		totalValMinor += rowTotalMinor
 
@@ -231,4 +231,16 @@ func (w *StageWorker) stageSavingProducts(ctx context.Context, run *importrun.Ru
 	// Transition to ready.
 	_ = w.repo.UpdateProgress(ctx, run.ID, "اكتملت المعالجة", 100, total)
 	return w.repo.TransitionState(ctx, run.ID, importrun.StateReady)
+}
+
+// savingRowTotalMinor values one staged row: price × quantity in minor units,
+// computed with money.Amount (exact, rounded half away from zero) instead of a
+// truncating float product. Quantities keep three decimals, as stock counts do.
+// An overflowing total is reported as zero rather than as a wrapped number.
+func savingRowTotalMinor(qty float64, priceMinor int64) int64 {
+	total, err := money.FromMinor(priceMinor).MulQuantity(qty)
+	if err != nil {
+		return 0
+	}
+	return total.Minor()
 }

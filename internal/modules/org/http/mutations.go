@@ -189,7 +189,10 @@ func (h *Handler) UpdateMemberRole(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.service.UpdateMemberRole(r.Context(), orgID, uid, body.Role); err != nil {
+	// Audit H6: the role is validated against the org's own roles, the owner
+	// role is never granted here, and the owner's membership is not editable.
+	actor, _ := authctx.From(r.Context())
+	if err := h.service.UpdateMemberRoleGuarded(r.Context(), actor, orgID, uid, body.Role); err != nil {
 		httpx.Error(w, r, h.log, err)
 		return
 	}
@@ -217,7 +220,8 @@ func (h *Handler) RemoveMember(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.service.RemoveMember(r.Context(), orgID, uid); err != nil {
+	actor, _ := authctx.From(r.Context())
+	if err := h.service.RemoveMemberGuarded(r.Context(), actor, orgID, uid); err != nil {
 		httpx.Error(w, r, h.log, err)
 		return
 	}

@@ -16,6 +16,18 @@ import (
 // Repository implements platformadmin.Repository using PostgreSQL.
 type Repository struct {
 	db *database.DB
+	// console is the pool the SQL console reads through: its own read-only
+	// LOGIN role (audit H5). Nil means the console is not configured.
+	console *database.DB
+}
+
+// WithSQLConsole returns a repository whose SQL console reads through console.
+// Without it ExecuteSQL refuses to run; it never falls back to the
+// application's own pool.
+func (r *Repository) WithSQLConsole(console *database.DB) *Repository {
+	cp := *r
+	cp.console = console
+	return &cp
 }
 
 // NewRepository creates a platform admin PostgreSQL repository.

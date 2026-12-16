@@ -44,7 +44,15 @@ func (h *UIHandler) AdminDepositApproveSubmit(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	dep, tx, err := h.billSvc.AdminApproveDeposit(ctx, depositID, actor.UserID)
+	// The amount and updated_at the admin reviewed travel with the form; a
+	// deposit edited since then is refused (audit H2).
+	pin, err := billing.ParseDepositReviewPin(r.PostFormValue("reviewed_amount"), r.PostFormValue("reviewed_updated_at"))
+	if err != nil {
+		h.redirectWithNotice(w, r, "/admin/finance/deposits?tab=deposits", "error", h.safeMessage(err, lang))
+		return
+	}
+
+	dep, tx, err := h.billSvc.AdminApproveDeposit(ctx, depositID, actor.UserID, pin)
 	if err != nil {
 		h.log.ErrorContext(ctx, "failed to approve deposit", "error", err, "deposit_id", depositID)
 		h.redirectWithNotice(w, r, "/admin/finance/deposits?tab=deposits", "error", h.safeMessage(err, lang))

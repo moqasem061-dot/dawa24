@@ -21,7 +21,6 @@ func TestOrgHandler_HappyPaths(t *testing.T) {
 		body       string
 		wantStatus int
 	}{
-		{"RegisterOrg", http.MethodPost, "/api/v1/org/organizations", `{"legal_name":"Al-Amal","commercial_register":"CR-101","type":"customer","credit_limit":"1000.00","payment_terms_days":30}`, http.StatusCreated},
 		{"GetOrg", http.MethodGet, "/api/v1/org/organizations/1", "", http.StatusOK},
 		{"UpdateOrg", http.MethodPut, "/api/v1/org/organizations/1", `{"legal_name":"Al-Amal Updated","commercial_register":"CR-101"}`, http.StatusOK},
 		{"DeleteOrg", http.MethodDelete, "/api/v1/org/organizations/1", "", http.StatusOK},

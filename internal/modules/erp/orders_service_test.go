@@ -209,8 +209,8 @@ func TestOrdersPagingDefaultsAndLimits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if page.Limit != PageDefault || repo.lastSalesFilter.Limit != PageDefault+1 {
-		t.Fatalf("default page limit = %d (repository %d), want %d", page.Limit, repo.lastSalesFilter.Limit, PageDefault)
+	if page.Limit != OrderPageDefault || repo.lastSalesFilter.Limit != OrderPageDefault+1 {
+		t.Fatalf("default page limit = %d (repository %d), want %d", page.Limit, repo.lastSalesFilter.Limit, OrderPageDefault)
 	}
 
 	small, err := svc.ListSales(ctx, vendorOrdersPrincipal(7), OrderFilter{State: "all", Limit: 2})
@@ -221,7 +221,7 @@ func TestOrdersPagingDefaultsAndLimits(t *testing.T) {
 		t.Fatalf("page of 2 = %d rows, next %d; want 2 rows and next the last shipment id", len(small.Rows), small.NextAfter)
 	}
 
-	_, err = svc.ListSales(ctx, vendorOrdersPrincipal(7), OrderFilter{State: "all", Limit: PageMax + 1})
+	_, err = svc.ListSales(ctx, vendorOrdersPrincipal(7), OrderFilter{State: "all", Limit: OrderPageMax + 1})
 	wantErpCode(t, err, "ERP_VALIDATION")
 }
 

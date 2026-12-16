@@ -77,39 +77,44 @@ type CartItem struct {
 // (main_orders parity, Rebuild V2 §3.3).
 type Order struct {
 	// LineCount is filled by listings that show a count without loading lines.
-	LineCount         int              `json:"line_count,omitempty"`
-	ID                int64            `json:"id"`
-	PublicID          string           `json:"public_id"`
-	OrderNumber       string           `json:"order_number"`
-	CustomerID        int64            `json:"customer_id"`
-	OrganizationID    *int64           `json:"organization_id,omitempty"`
-	OfferID           int64            `json:"offer_id"`                   // the offer this order belongs to (063)
-	BranchID          *int64           `json:"branch_id,omitempty"`        // customer branch buying for
-	VendorBranchID    *int64           `json:"vendor_branch_id,omitempty"` // fulfilling vendor branch
-	UserAddressID     *int64           `json:"user_address_id,omitempty"`
-	Status            OrderStatus      `json:"status"`
-	Subtotal          money.Amount     `json:"subtotal"`
-	DiscountAmount    money.Amount     `json:"discount_amount"`
-	TotalDiscount     money.Amount     `json:"total_discount"` // offer discounts over lines (063)
-	ShippingFee       money.Amount     `json:"shipping_fee"`
-	TaxAmount         money.Amount     `json:"tax_amount"`
-	TotalAmount       money.Amount     `json:"total_amount"`
-	FinalPrice        money.Amount     `json:"final_price"` // paid after discount (063)
-	PaymentMethod     string           `json:"payment_method"`
-	PaymentStatus     PaymentStatus    `json:"payment_status"`
-	Notes             string           `json:"notes,omitempty"`
-	IsNegotiation     bool             `json:"is_negotiation"`
-	NegotiationStatus string           `json:"negotiation_status"` // "none", "pending", "accepted", "rejected"
-	NegotiationNotes  string           `json:"negotiation_notes,omitempty"`
-	Rating            *float64         `json:"rating,omitempty"`
-	Review            *string          `json:"review,omitempty"`
-	RatedAt           *time.Time       `json:"rated_at,omitempty"`
-	DeliveredAt       *time.Time       `json:"delivered_at,omitempty"`
-	Shipments         []*OrderShipment `json:"shipments,omitempty"`
-	Lines             []*OrderLine     `json:"lines,omitempty"`
-	CreatedAt         time.Time        `json:"created_at"`
-	UpdatedAt         time.Time        `json:"updated_at"`
-	DeletedAt         *time.Time       `json:"deleted_at,omitempty"`
+	LineCount         int           `json:"line_count,omitempty"`
+	ID                int64         `json:"id"`
+	PublicID          string        `json:"public_id"`
+	OrderNumber       string        `json:"order_number"`
+	CustomerID        int64         `json:"customer_id"`
+	OrganizationID    *int64        `json:"organization_id,omitempty"`
+	OfferID           int64         `json:"offer_id"`                   // the offer this order belongs to (063)
+	BranchID          *int64        `json:"branch_id,omitempty"`        // customer branch buying for
+	VendorBranchID    *int64        `json:"vendor_branch_id,omitempty"` // fulfilling vendor branch
+	UserAddressID     *int64        `json:"user_address_id,omitempty"`
+	Status            OrderStatus   `json:"status"`
+	Subtotal          money.Amount  `json:"subtotal"`
+	DiscountAmount    money.Amount  `json:"discount_amount"`
+	TotalDiscount     money.Amount  `json:"total_discount"` // offer discounts over lines (063)
+	ShippingFee       money.Amount  `json:"shipping_fee"`
+	TaxAmount         money.Amount  `json:"tax_amount"`
+	TotalAmount       money.Amount  `json:"total_amount"`
+	FinalPrice        money.Amount  `json:"final_price"` // paid after discount (063)
+	PaymentMethod     string        `json:"payment_method"`
+	PaymentStatus     PaymentStatus `json:"payment_status"`
+	Notes             string        `json:"notes,omitempty"`
+	IsNegotiation     bool          `json:"is_negotiation"`
+	NegotiationStatus string        `json:"negotiation_status"` // "none", "pending", "accepted", "rejected"
+	NegotiationNotes  string        `json:"negotiation_notes,omitempty"`
+	// ConsumeCart makes CreateOrder claim the customer's cart in the same
+	// transaction: the cart row is locked, an empty cart refuses the order, and
+	// the cart is emptied with the order. A double-submitted checkout then
+	// places one order (audit M6). Set by the website checkout only.
+	ConsumeCart bool             `json:"-"`
+	Rating      *float64         `json:"rating,omitempty"`
+	Review      *string          `json:"review,omitempty"`
+	RatedAt     *time.Time       `json:"rated_at,omitempty"`
+	DeliveredAt *time.Time       `json:"delivered_at,omitempty"`
+	Shipments   []*OrderShipment `json:"shipments,omitempty"`
+	Lines       []*OrderLine     `json:"lines,omitempty"`
+	CreatedAt   time.Time        `json:"created_at"`
+	UpdatedAt   time.Time        `json:"updated_at"`
+	DeletedAt   *time.Time       `json:"deleted_at,omitempty"`
 
 	// Enriched metadata for views
 	CustomerOrgName       i18n.Text `json:"customer_org_name,omitempty"`
@@ -178,21 +183,21 @@ type AdminOrderKPIs struct {
 
 // OrderShipment represents a vendor-specific shipment split from a master order.
 type OrderShipment struct {
-	PaymentMethodOverride *string `json:"-"`
-	ManualPaidAt *time.Time `json:"-"`
-	ID             int64        `json:"id"`
-	PublicID       string       `json:"public_id"`
-	OrderID        int64        `json:"order_id"`
-	OrganizationID int64        `json:"organization_id"`
-	BranchID       *int64       `json:"branch_id,omitempty"`
-	ShipmentNumber string       `json:"shipment_number"`
-	Status         OrderStatus  `json:"status"`
-	Subtotal       money.Amount `json:"subtotal"`
-	ShippingFee    money.Amount `json:"shipping_fee"`
-	TotalAmount    money.Amount `json:"total_amount"`
-	TrackingNumber string       `json:"tracking_number,omitempty"`
-	CarrierName    string       `json:"carrier_name,omitempty"`
-	DeliveryCode   string       `json:"delivery_code,omitempty"`
+	PaymentMethodOverride *string      `json:"-"`
+	ManualPaidAt          *time.Time   `json:"-"`
+	ID                    int64        `json:"id"`
+	PublicID              string       `json:"public_id"`
+	OrderID               int64        `json:"order_id"`
+	OrganizationID        int64        `json:"organization_id"`
+	BranchID              *int64       `json:"branch_id,omitempty"`
+	ShipmentNumber        string       `json:"shipment_number"`
+	Status                OrderStatus  `json:"status"`
+	Subtotal              money.Amount `json:"subtotal"`
+	ShippingFee           money.Amount `json:"shipping_fee"`
+	TotalAmount           money.Amount `json:"total_amount"`
+	TrackingNumber        string       `json:"tracking_number,omitempty"`
+	CarrierName           string       `json:"carrier_name,omitempty"`
+	DeliveryCode          string       `json:"delivery_code,omitempty"`
 	// DeliveryPINRequired is true for a shipment created under the delivery PIN
 	// rule: it cannot be marked delivered without the buyer's PIN or a staff override.
 	DeliveryPINRequired  bool       `json:"delivery_pin_required"`

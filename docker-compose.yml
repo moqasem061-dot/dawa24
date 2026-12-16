@@ -66,6 +66,9 @@ services:
       # They refuse to start on a superuser, BYPASSRLS or table-owner connection
       # (DB_REQUIRE_RLS defaults to true in production).
       - DATABASE_URL=${APP_DATABASE_URL:-}
+      # The admin SQL console's own read-only login (deploy/hostinger/SQL_CONSOLE.md).
+      # Empty keeps the console switched off.
+      - SQL_CONSOLE_DATABASE_URL=${SQL_CONSOLE_DATABASE_URL:-}
       - DB_REQUIRE_RLS=${DB_REQUIRE_RLS:-true}
       - REDIS_URL=redis://:${REDIS_PASSWORD:-}@redis:6379/0
       - DB_MAX_CONNS=${DB_MAX_CONNS:-25}

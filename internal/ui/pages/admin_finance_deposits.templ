@@ -317,6 +317,8 @@ templ AdminFinanceDepositsTab(data AdminFinanceData, lang, dir string) {
 										<div class="table-actions">
 											<form method="POST" action={ templ.SafeURL(fmt.Sprintf("/admin/finance/deposits/%d/approve", d.ID)) } class="m-0" data-confirm="هل أنت متأكد من رغبتك في اعتماد هذا الإيداع وإضافته للرصيد الآن؟">
 												<input type="hidden" name="_csrf" value="" :value="$csrf()"/>
+												<input type="hidden" name="reviewed_amount" value={ d.Amount.String() }/>
+												<input type="hidden" name="reviewed_updated_at" value={ billing.FormatDepositReviewTime(d.UpdatedAt) }/>
 												<button
 													type="submit"
 													class="btn btn-success btn-xs font-bold gap-1"

@@ -26,8 +26,8 @@ func scanSyncItem(row scanner) (erp.SyncItemRow, error) {
 // ListSyncItems keyset-pages one batch's items by sync_items.id; an empty
 // state means all states. The linked product details are filled in after.
 func (r *Repository) ListSyncItems(ctx context.Context, orgID, batchID, afterID int64, state string, limit int) ([]erp.SyncItemRow, error) {
-	if limit <= 0 || limit > 50000 {
-		limit = 5000
+	if limit <= 0 || limit > erp.SyncItemsPageMax {
+		limit = erp.SyncItemsPageMax
 	}
 	var out []erp.SyncItemRow
 	err := r.db.InReadTx(database.WithTenant(ctx, orgID), func(ctx context.Context, tx pgx.Tx) error {

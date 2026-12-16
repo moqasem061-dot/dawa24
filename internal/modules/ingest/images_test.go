@@ -128,3 +128,25 @@ func TestDetectImageExtension(t *testing.T) {
 		})
 	}
 }
+
+// TestSSRFBlocksSharedAndTranslationRanges covers audit L5: carrier-grade NAT,
+// the benchmarking range and the NAT64 prefix, whose boundaries must be exact.
+func TestSSRFBlocksSharedAndTranslationRanges(t *testing.T) {
+	blocked := []string{
+		"100.64.0.1", "100.127.255.254",
+		"198.18.0.1", "198.19.255.254",
+		"64:ff9b::a9fe:a9fe", // NAT64 form of 169.254.169.254
+		"64:ff9b::7f00:1",    // NAT64 form of 127.0.0.1
+	}
+	for _, s := range blocked {
+		if !ingest.IsPrivateIP(net.ParseIP(s)) {
+			t.Errorf("expected %s to be blocked", s)
+		}
+	}
+	allowed := []string{"100.63.255.255", "100.128.0.0", "198.17.255.255", "198.20.0.0", "64:ff9c::1"}
+	for _, s := range allowed {
+		if ingest.IsPrivateIP(net.ParseIP(s)) {
+			t.Errorf("expected %s to be allowed", s)
+		}
+	}
+}

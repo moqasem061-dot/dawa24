@@ -125,6 +125,17 @@ func (r *Repository) completeDelivery(
 				return apperr.Conflict("delivery.not_confirmed",
 					"يجب تأكيد الشحنة أولاً قبل تسليمها. The shipment must be confirmed before it is delivered.")
 			}
+			// Past confirmation but never charged (a shipment moved before audit H3):
+			// handing it over would deliver goods the buyer never paid for.
+			var charged bool
+			if err := tx.QueryRow(txCtx, `SELECT s.wallet_paid_at IS NOT NULL OR (s.payment_method_override IS NULL AND o.payment_status = 'paid')
+				FROM commerce.order_shipments s JOIN commerce.orders o ON o.id = s.order_id WHERE s.id = $1`, shipmentID).Scan(&charged); err != nil {
+				return fmt.Errorf("commerce postgres: read shipment wallet charge: %w", err)
+			}
+			if !charged {
+				return apperr.Conflict("delivery.not_paid",
+					"لم تُخصم قيمة هذه الشحنة من محفظة الصيدلية بعد، فلا يمكن تسليمها. This shipment has not been charged to the pharmacy wallet, so it cannot be delivered.")
+			}
 		}
 
 		// 4. Verify Delivery Code (PIN). A shipment under the PIN rule always

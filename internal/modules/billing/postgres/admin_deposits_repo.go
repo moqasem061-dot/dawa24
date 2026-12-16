@@ -160,7 +160,11 @@ func (r *Repository) AdminListDetailedDeposits(ctx context.Context, filter billi
 }
 
 // AdminApproveDepositRequest approves a pending deposit, creates a ledger transaction, and updates the wallet balance.
-func (r *Repository) AdminApproveDepositRequest(ctx context.Context, depositID int64, reviewerID int64) (*billing.WalletDeposit, *billing.WalletTransaction, error) {
+//
+// pin is what the admin reviewed. Under the row lock the deposit's amount and
+// updated_at must still match it, or the approval is refused with a conflict and
+// nothing is credited (audit H2): the owner may edit a pending deposit.
+func (r *Repository) AdminApproveDepositRequest(ctx context.Context, depositID int64, reviewerID int64, pin billing.DepositReviewPin) (*billing.WalletDeposit, *billing.WalletTransaction, error) {
 	var dep billing.WalletDeposit
 	var txRecord *billing.WalletTransaction
 
@@ -191,6 +195,9 @@ func (r *Repository) AdminApproveDepositRequest(ctx context.Context, depositID i
 		dep.Status = billing.DepositStatus(statusStr)
 		if dep.Status != billing.DepositPending {
 			return apperr.Conflict("deposit.already_processed", fmt.Sprintf(i18n.TDefault("w4_mod.s_71"), dep.Status))
+		}
+		if err := pin.Check(dep.Amount, dep.UpdatedAt); err != nil {
+			return err
 		}
 
 		if err := lockWalletRow(txCtx, tx, dep.WalletID); err != nil {

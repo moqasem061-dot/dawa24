@@ -79,3 +79,9 @@ a code another customer holds, among pending and approved links, and the check
 and the write run in one transaction under the supplier's advisory lock. The
 writers that use it are the customer and vendor create and update handlers and
 the checkout modal. Existing duplicates stay as they are.
+
+## Audit 2026-12 fixes (H6, L12, L10)
+
+- The members JSON API goes through `AddMemberGuarded`, `UpdateMemberRoleGuarded` and `RemoveMemberGuarded`: the role must be one of the organization's own roles, never the owner role, never above the caller's own permissions; the owner's membership cannot be edited or removed.
+- `POST /api/v1/org/organizations` makes the caller the owner, ignores `credit_limit` and `payment_terms_days`, and refuses callers who already belong to an organization and platform staff.
+- A company role editor grants only permissions they hold (`grantablePermissions`); assigning a role is bounded the same way.

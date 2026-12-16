@@ -316,7 +316,7 @@ func mountAuthenticatedModules(
 	moduleAPI(func() { hrHttp.NewHandler(hrSvc, log).RegisterRoutes(r) })
 
 	// 10. Platform Admin
-	paRepo := platformadminPostgres.NewRepository(db)
+	paRepo := platformadminPostgres.NewRepository(db).WithSQLConsole(deps.SQLConsoleHandle())
 	paSvc := platformadmin.NewService(paRepo, log)
 	moduleAPI(func() { platformadminHttp.NewHandler(paSvc, log).RegisterRoutes(r) })
 

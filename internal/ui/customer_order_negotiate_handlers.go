@@ -7,12 +7,27 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/moqasem061-dot/dawa24/internal/modules/catalog"
 	"github.com/moqasem061-dot/dawa24/internal/modules/commerce"
+	"github.com/moqasem061-dot/dawa24/internal/modules/org"
 	"github.com/moqasem061-dot/dawa24/internal/platform/authctx"
 	"github.com/moqasem061-dot/dawa24/internal/platform/database"
 	"github.com/moqasem061-dot/dawa24/internal/shared/i18n"
 	"github.com/moqasem061-dot/dawa24/internal/shared/money"
 )
+
+// negotiationVariantOK reports whether v is an active variant the supplier has
+// opened to price negotiation.
+func negotiationVariantOK(v *catalog.ProductVariant) bool {
+	return v != nil && v.ID > 0 && v.OrganizationID > 0 && v.ProductID > 0 &&
+		v.IsNegotiable && v.Status == catalog.StatusActive && v.DeletedAt == nil
+}
+
+// branchBelongsToOrg reports whether b is a live branch of the organization.
+func branchBelongsToOrg(b *org.Branch, orgID int64) bool {
+	return b != nil && orgID > 0 && b.OrganizationID == orgID &&
+		b.Status != "inactive" && b.Status != "suspended"
+}
 
 func (h *UIHandler) CustomerNegotiateOrderSubmit(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
@@ -28,7 +43,6 @@ func (h *UIHandler) CustomerNegotiateOrderSubmit(w http.ResponseWriter, r *http.
 	}
 
 	variantID, _ := strconv.ParseInt(r.PostFormValue("variant_id"), 10, 64)
-	vendorOrgID, _ := strconv.ParseInt(r.PostFormValue("vendor_org_id"), 10, 64)
 	qty, _ := strconv.Atoi(r.PostFormValue("qty"))
 	if qty <= 0 {
 		qty = 1
@@ -60,18 +74,36 @@ func (h *UIHandler) CustomerNegotiateOrderSubmit(w http.ResponseWriter, r *http.
 		}
 	}
 
-	var productID int64
-	prodName := i18n.Text{"ar": i18n.TDefault("w4_ui.s_68_68"), "en": "Negotiated Medicine"}
-	if h.catSvc != nil && variantID > 0 {
-		if v, err := h.catSvc.GetVariant(database.AsSystem(ctx), variantID); err == nil && v != nil {
-			productID = v.ProductID
-			if vendorOrgID <= 0 {
-				vendorOrgID = v.OrganizationID
-			}
-			if len(v.Name) > 0 {
-				prodName = v.Name
-			}
+	// The product, the supplier and the delivery branch are all checked here
+	// (audit M9). Nothing downstream re-derives them for a negotiation: the
+	// supplier is taken from the variant, never from the form, and the branch
+	// must be one of the buyer's own.
+	if h.catSvc == nil || h.orgSvc == nil || h.commSvc == nil {
+		h.redirectWithNotice(w, r, "/catalog", "error", i18n.T(langOf(r), "customer.order.negotiate_service_unavailable"))
+		return
+	}
+	var variant *catalog.ProductVariant
+	if variantID > 0 {
+		if v, err := h.catSvc.GetVariant(database.AsSystem(ctx), variantID); err == nil {
+			variant = v
 		}
+	}
+	if !negotiationVariantOK(variant) {
+		h.redirectWithNotice(w, r, "/catalog", "error", i18n.T(langOf(r), "customer.order.negotiate_variant_invalid"))
+		return
+	}
+	if branchID != nil {
+		b, err := h.orgSvc.GetBranch(ctx, *branchID)
+		if err != nil || !branchBelongsToOrg(b, actor.OrganizationID) {
+			h.redirectWithNotice(w, r, "/catalog", "error", i18n.T(langOf(r), "customer.order.negotiate_branch_invalid"))
+			return
+		}
+	}
+	productID := variant.ProductID
+	vendorOrgID := variant.OrganizationID // the form's vendor_org_id is ignored
+	prodName := i18n.Text{"ar": i18n.TDefault("w4_ui.s_68_68"), "en": "Negotiated Medicine"}
+	if len(variant.Name) > 0 {
+		prodName = variant.Name
 	}
 
 	paymentMethod := r.PostFormValue("payment_method")
@@ -79,14 +111,8 @@ func (h *UIHandler) CustomerNegotiateOrderSubmit(w http.ResponseWriter, r *http.
 		paymentMethod = commerce.DefaultPaymentMethod
 	}
 
-	var pIDPtr *int64
-	if productID > 0 {
-		pIDPtr = &productID
-	}
-	var vIDPtr *int64
-	if variantID > 0 {
-		vIDPtr = &variantID
-	}
+	pIDPtr := &productID
+	vIDPtr := &variantID
 
 	input := commerce.CheckoutInput{
 		CustomerID:       actor.UserID,
@@ -109,11 +135,6 @@ func (h *UIHandler) CustomerNegotiateOrderSubmit(w http.ResponseWriter, r *http.
 				IsNegotiated:      true,
 			},
 		},
-	}
-
-	if h.commSvc == nil {
-		h.redirectWithNotice(w, r, "/catalog", "error", i18n.T(langOf(r), "customer.order.negotiate_service_unavailable"))
-		return
 	}
 
 	order, err := h.commSvc.Checkout(ctx, input)

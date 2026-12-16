@@ -113,13 +113,42 @@ func (s *Service) Delete(ctx context.Context, actor authctx.Actor, id int64) err
 		return err
 	}
 
-	if !actor.IsPlatformAdmin() {
-		if doc.UserID != nil && *doc.UserID != actor.UserID && (doc.OrganizationID == nil || *doc.OrganizationID != actor.OrgID) {
-			return apperr.Forbidden("document.access_denied", i18n.TDefault("w4_mod.s_243_243"))
-		}
+	if !CanDeleteDocument(actor, doc) {
+		return apperr.Forbidden("document.access_denied", i18n.TDefault("w4_mod.s_243_243"))
 	}
 
 	return s.repo.SoftDelete(ctx, id)
+}
+
+// orgDocumentManagePermissions are the tenant permissions that allow a member
+// to delete another member's document in their own organization.
+var orgDocumentManagePermissions = []string{"pharmacy.document.manage", "vendor.document.manage"}
+
+// CanDeleteDocument is the delete rule (audit M8). Platform admins may delete
+// anything. Everyone else is denied unless all of these hold:
+//   - the document is not a compliance (licence / KYC) document: those are
+//     reviewed by the platform and only admins remove them, as the UI says;
+//   - the document has an uploader: a NULL user_id is admin-only;
+//   - the caller is the uploader, or belongs to the document's organization
+//     and owns it or holds its document-manage permission.
+func CanDeleteDocument(actor authctx.Actor, doc *Document) bool {
+	if actor.IsPlatformAdmin() {
+		return true
+	}
+	if doc == nil || doc.UserID == nil || IsComplianceDocType(doc.DocumentType) {
+		return false
+	}
+	if actor.UserID > 0 && *doc.UserID == actor.UserID {
+		return true
+	}
+	orgID := actor.OrgID
+	if orgID <= 0 {
+		orgID = actor.OrganizationID
+	}
+	if doc.OrganizationID == nil || orgID <= 0 || *doc.OrganizationID != orgID {
+		return false
+	}
+	return actor.IsOwner || actor.CanAny(orgDocumentManagePermissions...)
 }
 
 // ListByOrganization returns all documents belonging to an organization.

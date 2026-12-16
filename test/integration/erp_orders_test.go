@@ -333,3 +333,52 @@ func TestERPOrders_CancelledBeforeImportLeavesNew(t *testing.T) {
 		t.Fatalf("state=all = %+v (listed %v), want the cancelled shipment", row, listed)
 	}
 }
+
+// TestERPOrders_DecidedBeforeImportLeavesNew proves state=new lists only
+// shipments still waiting for the supplier's decision: once accepted
+// (confirmed) or rejected, on the website or through the API, a shipment the
+// ERP never imported leaves new; a confirmed one moves to changed.
+func TestERPOrders_DecidedBeforeImportLeavesNew(t *testing.T) {
+	db := getTestDB(t)
+	if db == nil {
+		t.Fatal("database required")
+	}
+	t.Cleanup(db.Close)
+	ctx := context.Background()
+	base := time.Now().UnixNano()/1000 + 6000
+	fx := seedOrdersFixture(t, db, base)
+	cleanupERPOrgs(t, db, ctx, fx.buyer, fx.supplierA, fx.supplierB)
+	_, confirmed, _ := seedSplitOrder(t, db, fx, fmt.Sprintf("DCN-%d", base))
+	_, rejected, _ := seedSplitOrder(t, db, fx, fmt.Sprintf("DRJ-%d", base))
+	_, waiting, _ := seedSplitOrder(t, db, fx, fmt.Sprintf("DWT-%d", base))
+	if err := db.InTx(database.AsSystem(ctx), func(ctx context.Context, tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `UPDATE commerce.order_shipments SET status = 'confirmed' WHERE id = $1`, confirmed); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `UPDATE commerce.order_shipments SET status = 'rejected' WHERE id = $1`, rejected)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	repo := erppg.New(db)
+	fresh, err := repo.ListSalesShipmentsAsSystem(ctx, fx.supplierA, fx.integA, erp.OrderFilter{Limit: 100, State: "new"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	listed := shipmentIDs(fresh)
+	if _, ok := listed[waiting]; !ok {
+		t.Errorf("state=new misses pending shipment %d", waiting)
+	}
+	for _, id := range []int64{confirmed, rejected} {
+		if _, ok := listed[id]; ok {
+			t.Errorf("state=new lists decided shipment %d", id)
+		}
+	}
+	changed, err := repo.ListSalesShipmentsAsSystem(ctx, fx.supplierA, fx.integA, erp.OrderFilter{Limit: 100, State: "changed"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := shipmentIDs(changed)[confirmed]; !ok {
+		t.Errorf("state=changed misses shipment %d confirmed before import", confirmed)
+	}
+}

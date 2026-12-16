@@ -239,7 +239,7 @@ paths:
         - { $ref: "#/components/parameters/SyncId" }
         - { name: state, in: query, schema: { type: string, enum: [pending, created, updated, unchanged, needs_review, failed, linked] }, description: "linked = created, updated and unchanged together." }
         - { $ref: "#/components/parameters/Cursor" }
-        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 5000, default: 1000 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 60000, default: 60000 } }
       responses:
         "200":
           description: One page of item results, in the order sent
@@ -268,7 +268,7 @@ paths:
                     product: null
                     code: ERP_ITEM_MATCH_REVIEW
                     message: { ar: "الصنف يحتاج مراجعة المورد لتحديد المنتج الصحيح.", en: "The item needs the supplier to pick the right product." }
-                page: { nextCursor: null, limit: 1000 }
+                page: { nextCursor: null, limit: 60000 }
         "404": { $ref: "#/components/responses/Error" }
         "422": { $ref: "#/components/responses/Error" }
   /products/links:
@@ -280,7 +280,7 @@ paths:
       parameters:
         - { name: code, in: query, schema: { type: string, maxLength: 64, example: "100245" }, description: "Only the link of this external code (exact match)." }
         - { $ref: "#/components/parameters/Cursor" }
-        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 5000, default: 1000 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 60000, default: 60000 } }
       responses:
         "200":
           description: One page of linked products, oldest link first
@@ -325,7 +325,7 @@ paths:
                       concentration: 500mg/65mg
                       unit: علبة
                       category: { ar: "مسكنات", en: "Pain relief" }
-                page: { nextCursor: null, limit: 1000 }
+                page: { nextCursor: null, limit: 60000 }
         "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "422": { $ref: "#/components/responses/Error" }
@@ -334,9 +334,9 @@ paths:
       tags: [Sales orders]
       operationId: listSalesOrders
       summary: Orders the supplier received
-      description: "A bare JSON array, one entry per order (the key organization's own shipment of it). Every order is in the standard order shape: `orderId`, `status`, `total`, the `pharmacy*` fields and `items` (`code`, `name`, `qty`, `price`, `discount`), nothing else. `price` is the unit price before discount, `discount` a percentage, and `total` the item totals after discount plus shipping. `pharmacyCode` is your customer code for the pharmacy, null when none is saved. With `state=new`, an order cancelled or rejected before you ever imported it is left out. The next page is in the `X-Next-Cursor` header, absent on the last page. Scope: `erp.orders.read`. Supplier organizations only."
+      description: "A bare JSON array, one entry per order (the key organization's own shipment of it). Every order is in the standard order shape: `orderId`, `status`, `total`, the `pharmacy*` fields and `items` (`code`, `name`, `qty`, `price`, `discount`), nothing else. `price` is the unit price before discount, `discount` a percentage, and `total` the item totals after discount plus shipping. `pharmacyCode` is your customer code for the pharmacy, null when none is saved. `state=new` lists only shipments still waiting for your decision (pending) that you never acknowledged. Once you accept or reject one, here or on the website, it is no longer new: it is `changed` until you acknowledge it. A page holds up to 60000 orders, and 60000 is the default. The next page is in the `X-Next-Cursor` header, absent on the last page. Scope: `erp.orders.read`. Supplier organizations only."
       parameters:
-        - { $ref: "#/components/parameters/OrderState" }
+        - { $ref: "#/components/parameters/SalesOrderState" }
         - { $ref: "#/components/parameters/From" }
         - { $ref: "#/components/parameters/To" }
         - { $ref: "#/components/parameters/Cursor" }
@@ -463,7 +463,7 @@ paths:
       tags: [Purchase orders]
       operationId: listPurchaseOrders
       summary: Orders the key organization placed
-      description: "A bare JSON array, one entry per order with the items of every supplier in it. Every order is in the standard order shape: `orderId`, `status`, `total`, the `pharmacy*` fields and `items` (`code`, `name`, `qty`, `price`, `discount`), nothing else. `price` is the unit price before discount, `discount` a percentage, and `total` the item totals after discount plus shipping. The `pharmacy*` fields describe your own ordering pharmacy, `pharmacyCode` is null, and `code` is the item code your ERP sent when it placed the order. With `state=new`, an order cancelled before you ever imported it is left out. The next page is in the `X-Next-Cursor` header, absent on the last page. Scope: `erp.orders.read`. Pharmacies and suppliers."
+      description: "A bare JSON array, one entry per order with the items of every supplier in it. Every order is in the standard order shape: `orderId`, `status`, `total`, the `pharmacy*` fields and `items` (`code`, `name`, `qty`, `price`, `discount`), nothing else. `price` is the unit price before discount, `discount` a percentage, and `total` the item totals after discount plus shipping. The `pharmacy*` fields describe your own ordering pharmacy, `pharmacyCode` is null, and `code` is the item code your ERP sent when it placed the order. With `state=new`, an order cancelled before you ever imported it is left out. A page holds up to 60000 orders, and 60000 is the default. The next page is in the `X-Next-Cursor` header, absent on the last page. Scope: `erp.orders.read`. Pharmacies and suppliers."
       parameters:
         - { $ref: "#/components/parameters/OrderState" }
         - { $ref: "#/components/parameters/From" }
@@ -736,10 +736,11 @@ components:
     SyncId: { name: syncId, in: path, required: true, schema: { type: string, pattern: "^[0-9]{1,20}$" }, description: "The sync id from the 202 answer, a decimal number. The UUID form that earlier syncs were given is still accepted." }
     OrderNumber: { name: orderNumber, in: path, required: true, schema: { type: string, maxLength: 32 } }
     Cursor: { name: cursor, in: query, schema: { type: string, maxLength: 20 }, description: Opaque. Use the `X-Next-Cursor` header of the previous order page, or `page.nextCursor` of the previous sync items page. }
+    SalesOrderState: { name: state, in: query, schema: { type: string, enum: [new, imported, changed, all], default: new }, description: "new: waiting for your decision and never imported. imported: unchanged since your acknowledgement. changed: its status changed after your acknowledgement, and also an order accepted or rejected (on the website or through the status call) before you imported it. all: every order, ended ones included. An order that ended (cancelled, rejected, failed, returned or refunded) before you ever imported it is not listed under new, imported or changed; only all returns it." }
     OrderState: { name: state, in: query, schema: { type: string, enum: [new, imported, changed, all], default: new }, description: "new: never imported (an order that ended before import is left out). imported: unchanged since your acknowledgement. changed: its status changed after your acknowledgement. all: every order." }
     From: { name: from, in: query, schema: { type: string, format: date-time }, description: Orders created at or after this time. }
     To: { name: to, in: query, schema: { type: string, format: date-time }, description: Orders created before this time. }
-    OrderLimit: { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+    OrderLimit: { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 60000, default: 60000 }, description: "Rows per page. Up to 60000, and 60000 when omitted, so one call returns everything unless you ask for less." }
   responses:
     Error:
       description: Failure. The code is stable; the error codes table in this API documentation lists every code.

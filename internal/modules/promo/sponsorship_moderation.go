@@ -32,7 +32,10 @@ func (s *Service) AdminApproveSponsorshipRequest(ctx context.Context, id int64, 
 	if err != nil {
 		return nil, err
 	}
-	if sr.AdminStatus != "pending" {
+	if sr == nil {
+		return nil, apperr.NotFound("sponsorship_request")
+	}
+	if sr.AdminStatus != AdminPending || sr.Status != SRSPending {
 		return nil, apperr.Conflict("sponsorship.already_reviewed", i18n.TDefault("w4_mod.w4str_250_250"))
 	}
 
@@ -47,7 +50,11 @@ func (s *Service) AdminApproveSponsorshipRequest(ctx context.Context, id int64, 
 	return activated, nil
 }
 
-// AdminRejectSponsorshipRequest rejects a pending request and refunds the credit.
+// AdminRejectSponsorshipRequest rejects a request and refunds the credit.
+//
+// The status change and the refund are one repository transaction guarded by
+// the request's current state, so two staff rejecting at once, or a reject after
+// the vendor cancelled, refund at most once (audit M2).
 func (s *Service) AdminRejectSponsorshipRequest(ctx context.Context, id int64, notes string) error {
 	reviewerID, _ := authctx.UserID(ctx)
 	sysCtx := database.AsSystem(ctx)
@@ -56,34 +63,27 @@ func (s *Service) AdminRejectSponsorshipRequest(ctx context.Context, id int64, n
 	if err != nil {
 		return err
 	}
-	if sr.AdminStatus != "pending" && sr.AdminStatus != "approved" {
+	if sr == nil {
+		return apperr.NotFound("sponsorship_request")
+	}
+	if !rejectable(sr) {
 		return apperr.Conflict("sponsorship.already_reviewed", i18n.TDefault("w4_mod.w4str_250_250"))
 	}
 
 	if err := s.repo.UpdateSponsorshipRequestAdminStatus(sysCtx, id, AdminRejected, notes, reviewerID); err != nil {
 		return err
 	}
-
-	// Refund the reserved credit if a purchase was linked. A refund that fails
-	// is a balance the vendor is owed, so it is logged rather than dropped.
-	if sr.PurchaseID != nil && sr.CreditsUsed > 0 {
-		if _, err := s.repo.ConsumeSponsorshipCredits(sysCtx, ConsumeCredits{
-			OrganizationID: sr.OrganizationID,
-			PurchaseID:     *sr.PurchaseID,
-			Credits:        sr.CreditsUsed,
-			Refund:         true,
-			Reason:         CreditSponsorshipRejected,
-			EntityType:     string(sr.ItemType),
-			EntityID:       &sr.ID,
-			ActorUserID:    &reviewerID,
-			Note:           i18n.TDefault("promo.credits.note.request_rejected"),
-		}); err != nil {
-			s.log.ErrorContext(ctx, "sponsorship reject: credit refund failed",
-				"error", err, "request_id", id, "purchase_id", *sr.PurchaseID)
-		}
-	}
 	s.log.InfoContext(ctx, "sponsorship request rejected", "request_id", id, "reviewer_id", reviewerID)
 	return nil
+}
+
+// rejectable mirrors the repository's reject guard: pending or approved, and
+// not already withdrawn, rejected or expired.
+func rejectable(sr *SponsorshipRequest) bool {
+	if sr.AdminStatus != AdminPending && sr.AdminStatus != AdminApproved {
+		return false
+	}
+	return sr.Status == SRSPending || sr.Status == SRSActive
 }
 
 // AdminCreateDirectSponsorship allows an admin to create and immediately activate a product or offer sponsorship.

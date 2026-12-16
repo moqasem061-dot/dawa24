@@ -204,6 +204,8 @@ func loadFrontendUIKeysA(e *engine) {
 	addKey(e, "customer.order.invalid_target_org", "customer", "المؤسسة المستهدفة غير صالحة.", "Invalid target organization.", "Review target validation")
 	addKey(e, "customer.order.review_success", "customer", "تم إرسال تقييمك بنجاح. شكراً لمشاركتك!", "Your review has been submitted. Thank you for sharing!", "Review submitted")
 	addKey(e, "customer.order.negotiate_invalid_price", "customer", "يرجى إدخال سعر تفاوضي صالح وموجب.", "Please enter a valid positive negotiation price.", "Negotiation price validation")
+	addKey(e, "customer.order.negotiate_variant_invalid", "customer", "هذا المنتج غير متاح للتفاوض على السعر.", "This product is not open to price negotiation.", "Negotiation target validation")
+	addKey(e, "customer.order.negotiate_branch_invalid", "customer", "الفرع المحدد غير تابع لمؤسستك.", "The selected branch does not belong to your organization.", "Negotiation target validation")
 	addKey(e, "customer.order.negotiate_notes_default", "commerce", "طلب تفاوض على سعر الصنف: %s ج.م للعبوة (كمية: %d)", "Price negotiation request for item: %s EGP per pack (qty: %d)", "Default negotiation notes")
 	addKey(e, "customer.order.negotiate_service_unavailable", "customer", "خدمة المبيعات غير متاحة حالياً.", "Commerce service is currently unavailable.", "Commerce service unavailable")
 	addKey(e, "customer.order.negotiate_error", "customer", "تعذر إرسال طلب التفاوض: %s", "Could not submit negotiation request: %s", "Negotiation submit error")

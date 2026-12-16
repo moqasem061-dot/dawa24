@@ -334,6 +334,9 @@ func (h *UIHandler) resolveCheckoutVendors(ctx context.Context, items []commerce
 // Actual wallet debit occurs when the supplier confirms the order.
 func (h *UIHandler) placeCheckout(ctx context.Context, actor authctx.Actor, lang string, plan *checkoutPlan) (*commerce.Order, *checkoutFailure) {
 	input := plan.Input
+	// The order claims and empties the cart in its own transaction, so a double
+	// submit places one order (audit M6).
+	input.ConsumeCart = true
 	if commerce.IsWalletPayment(input.PaymentMethod) {
 		goodsAmount := computeCheckoutGoodsAmount(plan.Items)
 		_, err := h.verifyWalletFunds(ctx, actor, goodsAmount)

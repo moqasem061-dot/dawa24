@@ -150,7 +150,7 @@ func (happyRepo) ListDepositRequestsByUserWithStatus(ctx context.Context, userID
 func (happyRepo) AdminListDetailedDeposits(ctx context.Context, filter billing.DepositFilter) ([]*billing.AdminWalletDepositView, int, error) {
 	return []*billing.AdminWalletDepositView{{ID: 1, UserID: 1, Status: billing.DepositPending}}, 1, nil
 }
-func (happyRepo) AdminApproveDepositRequest(ctx context.Context, depositID int64, reviewerID int64) (*billing.WalletDeposit, *billing.WalletTransaction, error) {
+func (happyRepo) AdminApproveDepositRequest(ctx context.Context, depositID int64, reviewerID int64, _ billing.DepositReviewPin) (*billing.WalletDeposit, *billing.WalletTransaction, error) {
 	return &billing.WalletDeposit{ID: depositID, Status: billing.DepositApproved}, &billing.WalletTransaction{ID: 1}, nil
 }
 func (happyRepo) AdminRejectDepositRequest(ctx context.Context, depositID int64, reviewerID int64, reason string) (*billing.WalletDeposit, error) {

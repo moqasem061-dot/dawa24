@@ -18,6 +18,9 @@ x-app-env: &app-env
 
   # Internal container-to-container connections (zero public internet exposure)
   DATABASE_URL: postgres://dawa24_app:${DB_APP_PASSWORD:?Set DB_APP_PASSWORD}@postgres:5432/${POSTGRES_DB:-dawa24_store}?sslmode=disable
+  # The admin SQL console's own read-only login (deploy/hostinger/SQL_CONSOLE.md).
+  # Empty keeps the console switched off.
+  SQL_CONSOLE_DATABASE_URL: ${SQL_CONSOLE_DATABASE_URL:-}
   REDIS_URL: redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD}@redis:6379/0
 
   DB_MAX_CONNS: ${DB_MAX_CONNS:-25}

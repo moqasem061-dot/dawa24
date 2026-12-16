@@ -96,6 +96,12 @@ type Database struct {
 	// opt-out for an emergency only. The CLI migrates as the owner and is never
 	// held to it.
 	RequireRLS bool
+	// SQLConsoleURL is the connection the admin SQL console reads through: a
+	// separate, read-only LOGIN role (audit H5). Empty means the console is not
+	// configured and refuses to run; it never falls back to URL. The role is
+	// created by the operator, with its own password, as described in
+	// deploy/hostinger/SQL_CONSOLE.md.
+	SQLConsoleURL string
 }
 
 type Redis struct {
@@ -203,6 +209,7 @@ func load(cliOnly bool) (*Config, error) {
 			// that a runaway background query still lets go of its connection.
 			WorkerStatementTimeout: getDuration("DB_WORKER_STATEMENT_TIMEOUT", 10*time.Minute),
 			RequireRLS:             env.IsProd() && !cliOnly && getBool("DB_REQUIRE_RLS", true),
+			SQLConsoleURL:          strings.TrimSpace(getStr("SQL_CONSOLE_DATABASE_URL", "")),
 		},
 
 		Redis: Redis{
@@ -277,6 +284,20 @@ func load(cliOnly bool) (*Config, error) {
 		fail("DATABASE_URL is required")
 	} else if _, err := url.Parse(cfg.Database.URL); err != nil {
 		fail("DATABASE_URL is not a valid URL: %v", err)
+	}
+	// The SQL console must read through its own role. The same login as the
+	// application would hand the console everything the application can switch
+	// to, which is the escape audit H5 describes.
+	if cfg.Database.SQLConsoleURL != "" {
+		consoleURL, cErr := url.Parse(cfg.Database.SQLConsoleURL)
+		appURL, _ := url.Parse(cfg.Database.URL)
+		switch {
+		case cErr != nil || consoleURL.Host == "":
+			fail("SQL_CONSOLE_DATABASE_URL is not a valid URL")
+		case appURL != nil && appURL.User != nil && consoleURL.User != nil &&
+			appURL.User.Username() == consoleURL.User.Username():
+			fail("SQL_CONSOLE_DATABASE_URL must log in as its own read-only role, not as the application's role")
+		}
 	}
 	// Production must name its secret. A generated one differs per process, so
 	// reset links and MFA challenges issued by one replica fail on another, and a

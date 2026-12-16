@@ -164,6 +164,7 @@ func loadBillingAndHRKeys(e *engine) {
 	addKey(e, "tenant.roles.title", "org", "الأدوار والصلاحيات", "Roles and Permissions", "Page title")
 	addKey(e, "tenant.roles.subtitle", "org", "أدوار موظفي منشأتك: كل دور يحدد الصفحات والإجراءات المتاحة لحامله داخل هذه المنشأة فقط.", "Your organization employee roles: each role defines accessible pages and actions within this organization only.", "Page subtitle")
 	addKey(e, "tenant.roles.not_found", "org", "الدور غير موجود.", "Role not found.", "Not found error")
+	addKey(e, "tenant.roles.above_own_grant", "org", "لا يمكنك منح دور يتضمن صلاحيات لا تملكها.", "You cannot grant a role with permissions you do not hold.", "Authorization error")
 	addKey(e, "tenant.roles.created_success", "org", "تم إنشاء الدور. حدّد صلاحياته الآن.", "Role created. Set its permissions now.", "Success notice")
 	addKey(e, "tenant.roles.saved_success", "org", "تم حفظ صلاحيات الدور.", "Role permissions saved successfully.", "Success notice")
 	addKey(e, "tenant.roles.deleted_success", "org", "تم حذف الدور ونُقل حاملوه إلى دور الموظف.", "Role deleted and its members were transferred to the employee role.", "Success notice")

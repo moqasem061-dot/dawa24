@@ -72,13 +72,14 @@ func TestServiceRegisterAndLogin(t *testing.T) {
 		})
 	}
 
-	// Next attempt should be locked
+	// Next attempt is refused with the same answer a wrong password gets, so a
+	// locked account does not confirm a correct guess (audit M3).
 	_, err = svc.Login(ctx, LoginInput{
 		Email:    "pharmacist@dawa24.eg",
 		Password: "SecurePassword123!",
 	})
-	if err == nil || apperr.KindOf(err) != apperr.KindForbidden {
-		t.Errorf("expected Forbidden error due to account lockout, got %v", err)
+	if !errors.Is(err, ErrInvalidCredentials) {
+		t.Errorf("expected ErrInvalidCredentials due to account lockout, got %v", err)
 	}
 
 	// 6. Admin functions

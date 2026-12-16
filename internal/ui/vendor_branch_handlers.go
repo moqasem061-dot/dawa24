@@ -12,6 +12,7 @@ import (
 	"github.com/moqasem061-dot/dawa24/internal/modules/org"
 	"github.com/moqasem061-dot/dawa24/internal/platform/authctx"
 	"github.com/moqasem061-dot/dawa24/internal/shared/i18n"
+	"github.com/moqasem061-dot/dawa24/internal/shared/mapsurl"
 	"github.com/moqasem061-dot/dawa24/internal/shared/pagination"
 	"github.com/moqasem061-dot/dawa24/internal/ui/pages"
 )
@@ -135,6 +136,8 @@ func (h *UIHandler) VendorBranchNewSubmit(w http.ResponseWriter, r *http.Request
 	if gmaps == "" {
 		gmaps = r.PostFormValue("branch_google_maps_url")
 	}
+	// Only https Google Maps links are stored (audit L2); it is rendered as a link.
+	gmaps = mapsurl.Clean(gmaps)
 
 	instWorks := parseSingleInstitutionalWork(r)
 
@@ -307,6 +310,7 @@ func (h *UIHandler) VendorBranchEditSubmit(w http.ResponseWriter, r *http.Reques
 	if gmaps == "" {
 		gmaps = strings.TrimSpace(r.PostFormValue("branch_google_maps_url"))
 	}
+	gmaps = mapsurl.Clean(gmaps)
 
 	instWorks := r.Form["institutional_works"]
 

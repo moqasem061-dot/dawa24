@@ -144,7 +144,7 @@ templ VendorBranchesPage(data VendorBranchesData, lang, dir string) {
 
 										<div class="d-flex items-center gap-2">
 											if b.GoogleMapsURL != "" {
-												<a href={ templ.SafeURL(b.GoogleMapsURL) } target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm font-bold text-xs" title="Google Maps">
+												<a href={ templ.URL(b.GoogleMapsURL) } target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm font-bold text-xs" title="Google Maps">
 													<span>{ i18n.T(lang, "vendor_branches.btn_google_maps") }</span>
 												</a>
 											}

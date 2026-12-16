@@ -45,6 +45,33 @@ func IsValidStatusTransition(from, to OrderStatus) bool {
 	}
 }
 
+// AllOrderStatuses lists every shipment/order status, in graph order.
+var AllOrderStatuses = []OrderStatus{
+	StatusPending, StatusProcessing, StatusConfirmed, StatusOnHold, StatusShipped,
+	StatusInTransit, StatusOutForDelivery, StatusDelivered, StatusCompleted,
+	StatusCancelled, StatusFailed, StatusReturned, StatusRefunded,
+}
+
+// ChargesWalletOnEntry reports whether moving a shipment into status to means the
+// supplier has accepted it, so an uncharged wallet shipment must be charged in the
+// same transaction (audit H3). Confirmation is not the only way in: the graph lets
+// a pending or on-hold shipment go straight to processing, shipped or delivered.
+// The waiting states (pending, on_hold), the refusals (cancelled, failed) and the
+// reversals (returned, refunded) never charge. The charge itself is idempotent per
+// shipment (wallet_paid_at), so a later confirmation does not charge again.
+func ChargesWalletOnEntry(to OrderStatus) bool {
+	switch to {
+	case StatusPending, StatusOnHold, StatusCancelled, StatusFailed, StatusReturned, StatusRefunded:
+		return false
+	}
+	for _, s := range AllOrderStatuses {
+		if s == to {
+			return true
+		}
+	}
+	return false
+}
+
 // GenerateOrderNumber formats a clean, simplified, natural order identifier without prefixes.
 // It produces short, human-friendly natural numbers (e.g. "2608270001" or "10542") that are easy to read and unique.
 func GenerateOrderNumber(t time.Time, id int64) string {

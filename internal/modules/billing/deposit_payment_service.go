@@ -151,7 +151,7 @@ func (s *Service) RequestWithdrawal(
 		return nil, err
 	}
 
-	s.log.InfoContext(ctx, "wallet withdrawal requested", "withdrawal_id", w.ID, "user_id", userID, "amount", amount.String(), "dest", destinationDetails)
+	s.log.InfoContext(ctx, "wallet withdrawal requested", "withdrawal_id", w.ID, "user_id", userID, "amount", amount.String(), "payout_method", payoutMethodType, "dest", MaskDestination(destinationDetails))
 	return w, nil
 }
 

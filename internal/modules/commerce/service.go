@@ -108,6 +108,10 @@ type CheckoutInput struct {
 	CustomerOrgType  string `json:"customer_org_type,omitempty"`
 	IsNegotiation    bool   `json:"is_negotiation"`
 	NegotiationNotes string `json:"negotiation_notes,omitempty"`
+	// ConsumeCart claims and empties the customer's cart inside the order
+	// transaction (audit M6). The website checkout sets it; negotiation and the
+	// REST checkout do not, because they are not placed from the cart.
+	ConsumeCart bool `json:"-"`
 }
 
 // RequiredDocsChecker is injected from composition root (Rebuild V2 §4.2): it
@@ -387,6 +391,7 @@ func (s *Service) checkout(ctx context.Context, input CheckoutInput, verify func
 		NegotiationStatus: negStatus,
 		NegotiationNotes:  input.NegotiationNotes,
 		Shipments:         shipments,
+		ConsumeCart:       input.ConsumeCart,
 	}
 
 	if err := s.repo.CreateOrder(ctx, order, shipments, allLines); err != nil {

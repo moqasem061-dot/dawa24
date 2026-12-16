@@ -417,8 +417,8 @@ footer{padding:26px 40px;color:var(--muted);font-size:13px}
         <div class="prose">
           <p>Lists page with an opaque cursor. Pass the cursor you were given and change nothing else: same filters, same limit.</p>
           <ul>
-            <li><strong>Order lists</strong> return the next cursor in the <code>X-Next-Cursor</code> header. Default <code>limit</code> 100, maximum 500.</li>
-            <li><strong>Sync item results</strong> return it in the body as <code>page.nextCursor</code>. Default <code>limit</code> 1000, maximum 5000.</li>
+            <li><strong>Order lists</strong> return the next cursor in the <code>X-Next-Cursor</code> header. Default <code>limit</code> 60000, maximum 60000, so one call returns every order unless you ask for fewer.</li>
+            <li><strong>Sync item results</strong> return it in the body as <code>page.nextCursor</code>. Default <code>limit</code> 60000, maximum 60000. The linked-products list pages the same way.</li>
             <li>A missing header or a <code>null</code> <code>nextCursor</code> means the last page.</li>
             <li>A cursor that cannot be read returns <code>ERP_CURSOR_INVALID</code> (400). Start again without one.</li>
           </ul>
@@ -426,15 +426,15 @@ footer{padding:26px 40px;color:var(--muted);font-size:13px}
           <ul>
             <li>Start each polling cycle <strong>without a cursor</strong> and with <code>state=new</code>. Use the cursor only inside that cycle.</li>
             <li>The cursor is the id of the last row, so no order is skipped or repeated while you page.</li>
-            <li>Once you acknowledge an order it leaves <code>state=new</code>. If its status changes later, it appears under <code>state=changed</code> until you acknowledge it again with the same reference.</li>
+            <li>Once you accept or reject an order, here or on the website, it is no longer <code>new</code>: it is <code>changed</code> until you acknowledge it. Once you acknowledge an order it leaves <code>state=new</code>. If its status changes later, it appears under <code>state=changed</code> until you acknowledge it again with the same reference.</li>
           </ul>
           <div class="table-wrap"><table>
             <thead><tr><th><code>state</code></th><th>Returns</th></tr></thead>
             <tbody>
-              <tr><td class="name"><code>new</code> <span class="opt">default</span></td><td>Never acknowledged. An order that ended (cancelled, rejected, failed, returned, refunded) before you imported it is left out.</td></tr>
+              <tr><td class="name"><code>new</code> <span class="opt">default</span></td><td>Sales orders: waiting for your decision and never imported. Purchase orders: never acknowledged; one that ended (cancelled, rejected, failed, returned, refunded) before you imported it is left out.</td></tr>
               <tr><td class="name"><code>imported</code></td><td>Acknowledged and unchanged since.</td></tr>
-              <tr><td class="name"><code>changed</code></td><td>Its status changed after your acknowledgement.</td></tr>
-              <tr><td class="name"><code>all</code></td><td>Every order.</td></tr>
+              <tr><td class="name"><code>changed</code></td><td>Its status changed after your acknowledgement. For sales orders this also covers an order you accepted or rejected before you imported it.</td></tr>
+              <tr><td class="name"><code>all</code></td><td>Every order, including sales orders that ended before you imported them. (<code>closed</code> is not a filter value: such an order is returned only by <code>all</code>.)</td></tr>
             </tbody>
           </table></div>
         </div>
@@ -471,8 +471,8 @@ footer{padding:26px 40px;color:var(--muted);font-size:13px}
           <tr><td>Request body</td><td>32 MiB after decompression</td><td><code>ERP_BODY_TOO_LARGE</code> 413</td></tr>
           <tr><td>Orders per acknowledgement</td><td>500</td><td><code>ERP_VALIDATION</code> 422</td></tr>
           <tr><td>Items per purchase order</td><td>200</td><td><code>ERP_VALIDATION</code> 422</td></tr>
-          <tr><td>Order page size</td><td>1–500 (default 100)</td><td><code>ERP_VALIDATION</code> 422</td></tr>
-          <tr><td>Sync items page size</td><td>1–5000 (default 1000)</td><td><code>ERP_VALIDATION</code> 422</td></tr>
+          <tr><td>Order page size</td><td>1–60000 (default 60000)</td><td><code>ERP_VALIDATION</code> 422</td></tr>
+          <tr><td>Sync items page size</td><td>1–60000 (default 60000)</td><td><code>ERP_VALIDATION</code> 422</td></tr>
         </tbody>
       </table></div>
       <p>On <span class="status s4">429</span>, wait the number of seconds in <code>Retry-After</code> (also in <code>details.retryAfterSeconds</code>) before the next call.</p>
@@ -569,11 +569,11 @@ const ORDER_FIELDS=[
 ];
 
 const ORDER_LIST_PARAMS=[
-  ["state","query","string",false,"<code>new</code> (default), <code>imported</code>, <code>changed</code>, <code>all</code>. See <a href=\"#pagination\">polling</a>."],
+  ["state","query","string",false,"<code>new</code> (default), <code>imported</code>, <code>changed</code>, <code>all</code>. For sales orders <code>new</code> is waiting for your decision and never imported; <code>changed</code> also covers an order accepted or rejected before you imported it. See <a href=\"#pagination\">polling</a>."],
   ["from","query","date-time",false,"Orders created at or after this time."],
   ["to","query","date-time",false,"Orders created before this time."],
   ["cursor","query","string ≤20",false,"The <code>X-Next-Cursor</code> value from the previous page."],
-  ["limit","query","integer 1–500",false,"Page size. Default 100."]
+  ["limit","query","integer 1–60000",false,"Page size. Default 60000: one call returns every order."]
 ];
 
 const ITEM_LINKED={position:0,externalProductCode:"100245",state:"created",linked:true,dawa24VariantId:91530,productName:{ar:"بانادول اكسترا 24 قرص",en:"Panadol Extra 24 tablets"},product:{nameAr:"بانادول اكسترا 24 قرص",nameEn:"Panadol Extra 24 tablets",company:"GSK",barcode:"6221024000123",sku:"100245",scientificName:"Paracetamol + Caffeine",activeIngredient:"Paracetamol 500mg, Caffeine 65mg",dosageForm:"Tablet",concentration:"500mg/65mg",unit:"علبة",category:{ar:"مسكنات",en:"Pain relief"}},code:null,message:null};
@@ -618,9 +618,9 @@ const ENDPOINTS=[
  {group:"Products",id:"getSyncItems",method:"GET",path:"/products/sync/{syncId}/items",title:"Get per-item results",
   desc:"<p>The result of each item, in the order you sent them (<code>position</code> is the 0-based index in <code>items</code>). Every product of the batch is here, not only the failures. A row says whether it is <code>linked</code> to a Dawa24 product and which one (<code>dawa24VariantId</code>, <code>productName</code>), and <code>product</code> carries its details: Arabic and English names, company, barcode, SKU, scientific name, active ingredient, dosage form, concentration, unit and category. Each is null when the catalog has no value; <code>product</code> is null when the row is not linked. Filter with <code>state=linked</code> for the linked products, or <code>state=failed</code> for the rows to fix. An unknown <code>state</code> is refused with <code>ERP_VALIDATION</code> (<code>details.fields</code> is <code>[state]</code>). Results are kept for 7 days.</p><div class=\"table-wrap\"><table><thead><tr><th>state</th><th>Meaning</th></tr></thead><tbody><tr><td><code>pending</code></td><td>Not processed yet.</td></tr><tr><td><code>created</code></td><td>Linked to a product and a new offer was created.</td></tr><tr><td><code>updated</code></td><td>Price, stock or other fields changed.</td></tr><tr><td><code>unchanged</code></td><td>Nothing changed, or the row was superseded later in the batch.</td></tr><tr><td><code>needs_review</code></td><td>The supplier must pick the right product on the website. Resent rows stay here until linked.</td></tr><tr><td><code>failed</code></td><td>Invalid data. Fix it and send the item again.</td></tr><tr><td><code>linked</code></td><td>Filter only: created, updated and unchanged together. A row never has this state; it has <code>linked: true</code>.</td></tr></tbody></table></div>",
   scope:"erp.products.sync",who:"Suppliers only",
-  params:[["syncId","path","string",true,"The sync id."],["state","query","string",false,"<code>pending</code>, <code>created</code>, <code>updated</code>, <code>unchanged</code>, <code>needs_review</code>, <code>failed</code>, or <code>linked</code> (created, updated and unchanged together). Anything else returns 422."],["cursor","query","string ≤20",false,"<code>page.nextCursor</code> from the previous page."],["limit","query","integer 1–5000",false,"Page size. Default 1000."]],
+  params:[["syncId","path","string",true,"The sync id."],["state","query","string",false,"<code>pending</code>, <code>created</code>, <code>updated</code>, <code>unchanged</code>, <code>needs_review</code>, <code>failed</code>, or <code>linked</code> (created, updated and unchanged together). Anything else returns 422."],["cursor","query","string ≤20",false,"<code>page.nextCursor</code> from the previous page."],["limit","query","integer 1–60000",false,"Page size. Default 60000."]],
   responseFields:[["data[].position","integer","0-based index in the batch."],["data[].externalProductCode","string","Your code."],["data[].state","string","See the table."],["data[].linked","boolean","<code>true</code> when the state is <code>created</code>, <code>updated</code> or <code>unchanged</code>."],["data[].dawa24VariantId","integer | null","The Dawa24 product variant the code is linked to."],["data[].productName","{ar,en} | null","That product's name."],["data[].product","object | null","The linked product's details: <code>nameAr</code>, <code>nameEn</code>, <code>company</code>, <code>barcode</code>, <code>sku</code>, <code>scientificName</code>, <code>activeIngredient</code>, <code>dosageForm</code>, <code>concentration</code>, <code>unit</code>, <code>category {ar,en}</code>. Each is null when the catalog has no value; the whole object is null when not linked."],["data[].code","string | null","An <a href=\"#errors\">item result code</a>, or <code>null</code>."],["data[].message","{ar,en} | null","Human-readable reason."],["page.nextCursor","string | null","Next page, or <code>null</code> on the last."],["page.limit","integer","The page size used."]],
-  responses:[{code:200,label:"OK",body:{status:"ok",requestId:"1e8d4f7a90b24c31",data:[ITEM_LINKED,ITEM_REVIEW],page:{nextCursor:null,limit:1000}}}],
+  responses:[{code:200,label:"OK",body:{status:"ok",requestId:"1e8d4f7a90b24c31",data:[ITEM_LINKED,ITEM_REVIEW],page:{nextCursor:null,limit:60000}}}],
   errors:["ERP_SYNC_NOT_FOUND","ERP_CURSOR_INVALID","ERP_VALIDATION"]},
 
  {group:"Products",id:"listProductLinks",method:"GET",path:"/products/links",title:"List your linked products",
@@ -628,11 +628,11 @@ const ENDPOINTS=[
   scope:"erp.products.sync",who:"Suppliers only",
   params:[["code","query","string ≤64",false,"Only the link of this code (exact match)."],["cursor","query","string ≤20",false,"<code>page.nextCursor</code> from the previous page."],["limit","query","integer 1–5000",false,"Page size. Default 1000."]],query:"?code=100245",
   responseFields:[["data[].externalProductCode","string","Your code."],["data[].linkSource","string","How it was linked. See the table."],["data[].taxPercent","money string | null","The tax % you sent."],["data[].linkedAt","date-time","When the code was first linked."],["data[].lastSyncedAt","date-time | null","The last sync that wrote it."],["data[].dawa24VariantId","integer","Your offer on Dawa24."],["data[].dawa24ProductId","integer | null","The Dawa24 product the offer belongs to."],["data[].offer.name","{ar,en} | null","The offer's name."],["data[].offer.sku","string | null","SKU."],["data[].offer.barcode","string | null","Barcode."],["data[].offer.unit","string | null","Unit."],["data[].offer.batchNumber","string | null","Batch."],["data[].offer.publicPrice","money string","Public price."],["data[].offer.discount","money string","Discount %."],["data[].offer.stock","integer","Quantity across your warehouses."],["data[].offer.expiryDate","date | null","<code>YYYY-MM-DD</code>."],["data[].offer.minOrderQty","integer","Minimum order quantity."],["data[].offer.quotaLimit","integer | null","Most a branch may buy; <code>null</code> when unlimited."],["data[].offer.status","string","<code>active</code>, <code>inactive</code>, <code>pending</code>, <code>rejected</code> or <code>deleted</code>."],["data[].offer.active","boolean","<code>true</code> when pharmacies can see it."],["data[].offer.updatedAt","date-time","Last change to the offer."],["data[].product","object | null","The linked product: <code>nameAr</code>, <code>nameEn</code>, <code>company</code>, <code>barcode</code>, <code>sku</code>, <code>scientificName</code>, <code>activeIngredient</code>, <code>dosageForm</code>, <code>concentration</code>, <code>unit</code>, <code>category {ar,en}</code>. Each is null when the catalog has no value."],["page.nextCursor","string | null","Next page, or <code>null</code> on the last."],["page.limit","integer","The page size used."]],
-  responses:[{code:200,label:"OK",body:{status:"ok",requestId:"7a3c9e1f5b2d4086",data:[{externalProductCode:"100245",linkSource:"engine",taxPercent:"14.00",linkedAt:"2026-12-01T09:00:00Z",lastSyncedAt:"2026-12-09T10:15:35Z",dawa24VariantId:91530,dawa24ProductId:5501,offer:{name:{ar:"بانادول اكسترا 24 قرص",en:"بانادول اكسترا 24 قرص"},sku:"100245",barcode:"6221024000123",unit:"علبة",batchNumber:"B-77",publicPrice:"62.50",discount:"12.50",stock:340,expiryDate:"2027-09-30",minOrderQty:1,quotaLimit:20,status:"active",active:true,updatedAt:"2026-12-09T10:15:35Z"},product:ITEM_LINKED.product}],page:{nextCursor:null,limit:1000}}}],
+  responses:[{code:200,label:"OK",body:{status:"ok",requestId:"7a3c9e1f5b2d4086",data:[{externalProductCode:"100245",linkSource:"engine",taxPercent:"14.00",linkedAt:"2026-12-01T09:00:00Z",lastSyncedAt:"2026-12-09T10:15:35Z",dawa24VariantId:91530,dawa24ProductId:5501,offer:{name:{ar:"بانادول اكسترا 24 قرص",en:"بانادول اكسترا 24 قرص"},sku:"100245",barcode:"6221024000123",unit:"علبة",batchNumber:"B-77",publicPrice:"62.50",discount:"12.50",stock:340,expiryDate:"2027-09-30",minOrderQty:1,quotaLimit:20,status:"active",active:true,updatedAt:"2026-12-09T10:15:35Z"},product:ITEM_LINKED.product}],page:{nextCursor:null,limit:60000}}}],
   errors:["ERP_SCOPE_MISSING","ERP_CAPABILITY_REQUIRED","ERP_CURSOR_INVALID","ERP_VALIDATION"]},
 
  {group:"Sales orders",id:"listSalesOrders",method:"GET",path:"/orders/sales",title:"List sales orders",
-  desc:"<p>Orders your organization received, one entry per order (your own shipment of it: only your items). Returned as a <strong>bare JSON array</strong>; the next page is in the <code>X-Next-Cursor</code> header.</p><p><code>total</code> is the item totals after discount plus shipping. <code>pharmacyCode</code> is the customer code you use for that pharmacy, entered by the pharmacy at checkout; <code>null</code> when none is saved.</p>",
+  desc:"<p>Orders your organization received, one entry per order (your own shipment of it: only your items). Returned as a <strong>bare JSON array</strong>; the next page is in the <code>X-Next-Cursor</code> header.</p><p><code>total</code> is the item totals after discount plus shipping. <code>pharmacyCode</code> is the customer code you use for that pharmacy, entered by the pharmacy at checkout; <code>null</code> when none is saved.</p><p><code>state=new</code> lists only shipments still waiting for your decision that you never acknowledged. An order you accept or reject, on the website or through <code>POST /orders/sales/{orderNumber}/status</code>, is no longer new: it is <code>changed</code> until you acknowledge it. A page holds up to 60000 orders, and 60000 is the default.</p>",
   scope:"erp.orders.read",who:"Suppliers only",
   params:ORDER_LIST_PARAMS,query:"?state=new&limit=100",
   responseFields:ORDER_FIELDS,responseIsOrder:true,

@@ -78,7 +78,7 @@ func buildUIHandler(
 	invRepoUI := inventoryPostgres.NewRepository(db)
 	notifRepoUI := notificationsPostgres.NewRepository(db)
 	promoRepoUI := promoPostgres.NewRepository(db)
-	adminRepoUI := platformadminPostgres.NewRepository(db)
+	adminRepoUI := platformadminPostgres.NewRepository(db).WithSQLConsole(deps.SQLConsoleHandle())
 	billRepoUI := billingPostgres.NewRepository(db).WithShipmentSettlement(supplierpayports.ManualShipmentSettlement(db))
 	chatRepoUI := chatPostgres.NewRepository(db)
 	wfRepoUI := workflowPostgres.NewRepository(db)

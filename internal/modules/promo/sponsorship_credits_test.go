@@ -101,21 +101,64 @@ func (m *creditLedgerRepo) GetSponsorshipRequestByID(_ context.Context, id int64
 	}
 	return nil, nil
 }
-func (m *creditLedgerRepo) CancelSponsorshipRequest(_ context.Context, id, _ int64) error {
+// CancelSponsorshipRequest mirrors the repository contract: the guarded UPDATE
+// and the refund are one unit, the refund runs only when the UPDATE matched one
+// row, and a failed refund rolls the cancel back.
+func (m *creditLedgerRepo) CancelSponsorshipRequest(ctx context.Context, id, orgID int64) error {
+	r, ok := m.requests[id]
+	var affected int64
+	if ok && r.OrganizationID == orgID && r.Status == SRSPending && r.AdminStatus == AdminPending {
+		affected = 1
+	}
+	if affected == 0 {
+		return apperr.NotFound("sponsorship_request")
+	}
+	prev := *r
+	r.Status, r.AdminStatus = SRSCancelled, AdminCancelled
+	if in, ok := WithdrawalRefund(affected, r.OrganizationID, id, r.PurchaseID, r.CreditsUsed, r.ItemType, nil, ""); ok {
+		if _, err := m.ConsumeSponsorshipCredits(ctx, in); err != nil {
+			*r = prev
+			return err
+		}
+	}
 	m.cancelled[id] = true
 	return nil
 }
 func (m *creditLedgerRepo) ActivateSponsorshipRequest(_ context.Context, id, _ int64) (*SponsorshipRequest, error) {
-	m.activated[id] = true
 	r := m.requests[id]
+	if r.AdminStatus != AdminPending || r.Status != SRSPending {
+		return nil, apperr.Conflict("sponsorship.already_reviewed", "already reviewed")
+	}
+	m.activated[id] = true
 	r.AdminStatus = AdminApproved
 	r.Status = SRSActive
 	cp := *r
 	return &cp, nil
 }
-func (m *creditLedgerRepo) UpdateSponsorshipRequestAdminStatus(_ context.Context, id int64, st AdminStatus, _ string, _ int64) error {
-	if r, ok := m.requests[id]; ok {
-		r.AdminStatus = st
+
+// UpdateSponsorshipRequestAdminStatus mirrors the repository's guarded reject:
+// pending or approved and not withdrawn, refund in the same unit.
+func (m *creditLedgerRepo) UpdateSponsorshipRequestAdminStatus(ctx context.Context, id int64, st AdminStatus, _ string, reviewer int64) error {
+	r, ok := m.requests[id]
+	if !ok {
+		return apperr.Conflict("sponsorship.already_reviewed", "already reviewed")
+	}
+	if st == AdminApproved {
+		if r.AdminStatus != AdminApproved {
+			return apperr.Conflict("sponsorship.already_reviewed", "already reviewed")
+		}
+		return nil
+	}
+	if !rejectable(r) {
+		return apperr.Conflict("sponsorship.already_reviewed", "already reviewed")
+	}
+	prev := *r
+	r.AdminStatus, r.Status = AdminRejected, SRSCancelled
+	if in, ok := WithdrawalRefund(1, r.OrganizationID, id, r.PurchaseID, r.CreditsUsed, r.ItemType, &reviewer, ""); ok {
+		if _, err := m.ConsumeSponsorshipCredits(ctx, in); err != nil {
+			*r = prev
+			return err
+		}
 	}
 	return nil
 }
@@ -235,12 +278,11 @@ func TestCancellingAnotherTenantsRequestIsRefused(t *testing.T) {
 	}
 }
 
-// A refund that fails must not take the cancellation with it, and must not
-// vanish either. The request is already withdrawn by the time the refund runs;
-// returning the error would tell the vendor their cancellation failed when it
-// did not, and discarding it would lose a credit they are owed. It is logged,
-// and the balance is left visibly short so the discrepancy is findable.
-func TestCancelSurvivesAFailedRefund(t *testing.T) {
+// A refund that fails takes the cancellation with it. Withdrawal and refund are
+// one transaction (audit H1), so a vendor whose refund failed still has a
+// pending request they can cancel again, instead of a cancelled request and a
+// missing credit.
+func TestCancelRollsBackWhenTheRefundFails(t *testing.T) {
 	repo := newCreditLedgerRepo()
 	svc := ledgerService(repo)
 
@@ -248,19 +290,24 @@ func TestCancelSurvivesAFailedRefund(t *testing.T) {
 	if err != nil {
 		t.Fatalf("submit: %v", err)
 	}
-	purchaseID := repo.purchase.ID
-	repo.requests[created[0].ID].PurchaseID = &purchaseID
-	repo.requests[created[0].ID].CreditsUsed = 1
 	repo.refundFail = true
 
-	if err := svc.CancelSponsorshipRequest(vendorCtx(), created[0].ID); err != nil {
-		t.Fatalf("cancel reported an error the vendor cannot act on: %v", err)
+	if err := svc.CancelSponsorshipRequest(vendorCtx(), created[0].ID); err == nil {
+		t.Fatal("cancel reported success although its refund failed")
 	}
-	if !repo.cancelled[created[0].ID] {
-		t.Error("the request was not cancelled")
+	if repo.cancelled[created[0].ID] || repo.requests[created[0].ID].Status != SRSPending {
+		t.Error("the request was cancelled without its refund")
 	}
 	if repo.purchase.CreditsUsed != 1 {
 		t.Errorf("the failed refund changed the balance to %d", repo.purchase.CreditsUsed)
+	}
+
+	repo.refundFail = false
+	if err := svc.CancelSponsorshipRequest(vendorCtx(), created[0].ID); err != nil {
+		t.Fatalf("retrying the cancel: %v", err)
+	}
+	if repo.purchase.CreditsUsed != 0 {
+		t.Errorf("after retry credits used = %d, want 0", repo.purchase.CreditsUsed)
 	}
 }
 

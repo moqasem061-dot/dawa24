@@ -30,6 +30,7 @@ func loadPromoCreditKeys(e *engine) {
 	addKey(e, "promo.credits.note.ad_failed", "promo", "تعذر إنشاء الإعلان", "The ad could not be created", "Refund note")
 	addKey(e, "promo.credits.note.request_cancelled", "promo", "سحب طلب الرعاية", "Sponsorship request withdrawn", "Refund note")
 	addKey(e, "promo.credits.note.request_rejected", "promo", "رفض طلب الرعاية", "Sponsorship request rejected", "Refund note")
+	addKey(e, "promo.ad.target_url_invalid", "promo", "رابط الوجهة يجب أن يكون مسارًا داخل الموقع يبدأ بـ /", "The destination must be a path on this site starting with /", "Validation error")
 
 	addKey(e, "promo.credit_invalid_purchase", "promo", "الباقة المحددة غير صالحة.", "A valid purchase is required.", "Validation error")
 	addKey(e, "promo.credit_invalid_amount", "promo", "عدد الأرصدة يجب أن يكون أكبر من صفر.", "The number of credits must be positive.", "Validation error")

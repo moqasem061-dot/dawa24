@@ -11,7 +11,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/moqasem061-dot/dawa24/internal/modules/catalog"
 	"github.com/moqasem061-dot/dawa24/internal/modules/commerce"
+	"github.com/moqasem061-dot/dawa24/internal/modules/org"
 	"github.com/moqasem061-dot/dawa24/internal/platform/authctx"
 	"github.com/moqasem061-dot/dawa24/internal/shared/money"
 )
@@ -25,6 +27,27 @@ func (r *negotiationOrderRepo) CreateOrder(_ context.Context, order *commerce.Or
 	order.ID = 123
 	r.order = order
 	return nil
+}
+
+// negotiationCatalog serves the one negotiable variant the form names.
+type negotiationCatalog struct{ catalog.Repository }
+
+func (negotiationCatalog) GetVariantByID(context.Context, int64) (*catalog.ProductVariant, error) {
+	return &catalog.ProductVariant{ID: 10, ProductID: 20, OrganizationID: 7, IsNegotiable: true, Status: catalog.StatusActive}, nil
+}
+
+// negotiationBranches serves the buyer's own branch 3.
+type negotiationBranches struct{ org.Repository }
+
+func (negotiationBranches) GetBranchByID(_ context.Context, id int64) (*org.Branch, error) {
+	if id != 3 {
+		return nil, nil
+	}
+	return &org.Branch{ID: 3, OrganizationID: 99, Status: "active"}, nil
+}
+
+func (negotiationBranches) GetOrganizationByID(_ context.Context, id int64) (*org.Organization, error) {
+	return &org.Organization{ID: id, LegalName: "Buyer"}, nil
 }
 
 type negotiationProbe struct{}
@@ -60,7 +83,7 @@ func TestWebsiteNegotiationStillCreatesProposedOrder(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	svc := commerce.NewService(repo, logger)
 	svc.SetAvailabilityProbe(negotiationProbe{})
-	handler := &UIHandler{commSvc: svc, log: logger}
+	handler := &UIHandler{commSvc: svc, catSvc: catalog.NewService(negotiationCatalog{}, logger), orgSvc: org.NewService(negotiationBranches{}, logger), log: logger}
 	form := url.Values{"variant_id": {"10"}, "vendor_org_id": {"7"}, "branch_id": {"3"}, "qty": {"2"}, "proposed_price": {"60.00"}}
 	request := httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/customer/orders/negotiate", strings.NewReader(form.Encode()))
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")

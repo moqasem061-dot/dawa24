@@ -3,6 +3,7 @@ package billing
 import (
 	"context"
 
+	"github.com/moqasem061-dot/dawa24/internal/shared/apperr"
 	"github.com/moqasem061-dot/dawa24/internal/shared/i18n"
 
 	"github.com/moqasem061-dot/dawa24/internal/shared/money"
@@ -69,8 +70,14 @@ func (s *Service) AdminListDetailedDeposits(ctx context.Context, filter DepositF
 }
 
 // AdminApproveDeposit approves a pending deposit request, crediting the user's wallet ledger.
-func (s *Service) AdminApproveDeposit(ctx context.Context, depositID int64, reviewerID int64) (*WalletDeposit, *WalletTransaction, error) {
-	dep, tx, err := s.repo.AdminApproveDepositRequest(ctx, depositID, reviewerID)
+// pin carries the amount and updated_at the admin reviewed; a deposit edited
+// since then is refused (audit H2).
+func (s *Service) AdminApproveDeposit(ctx context.Context, depositID int64, reviewerID int64, pin DepositReviewPin) (*WalletDeposit, *WalletTransaction, error) {
+	if !pin.Amount.IsPositive() || pin.UpdatedAt.IsZero() {
+		return nil, nil, apperr.Validation("deposit.review_pin_required",
+			"بيانات المراجعة ناقصة. أعد تحميل الصفحة وراجع الإيداع مرة أخرى. The reviewed amount and timestamp are missing; reload the page and review the deposit again.", nil)
+	}
+	dep, tx, err := s.repo.AdminApproveDepositRequest(ctx, depositID, reviewerID, pin)
 	if err != nil {
 		return nil, nil, err
 	}

@@ -28,9 +28,12 @@ import (
 // Configuration errors are different and still abort at boot: a bad DATABASE_URL
 // is a deployment mistake that no amount of retrying will fix.
 type dependencies struct {
-	ctx      context.Context
-	mu       sync.RWMutex
-	db       *database.DB
+	ctx context.Context
+	mu  sync.RWMutex
+	db  *database.DB
+	// console is the SQL console's own pool, logged in as a separate read-only
+	// role (audit H5). Nil when SQL_CONSOLE_DATABASE_URL is not set.
+	console  *database.DB
 	cache    *cache.Cache
 	dbErr    error
 	cacheErr error
@@ -110,6 +113,14 @@ func (d *dependencies) setDBErr(err error) {
 // yet ask DB() instead.
 func (d *dependencies) Handle() *database.DB { return d.db }
 
+// SQLConsoleHandle returns the SQL console's pool handle, or nil when the
+// console is not configured. Like Handle it exists before it is dialled.
+func (d *dependencies) SQLConsoleHandle() *database.DB {
+	d.mu.RLock()
+	defer d.mu.RUnlock()
+	return d.console
+}
+
 // Matching returns the singleton matching service instance.
 func (d *dependencies) Matching() matching.Service {
 	d.mu.Lock()
@@ -139,6 +150,9 @@ func (d *dependencies) close() {
 	if d.db != nil {
 		d.db.Close()
 	}
+	if d.console != nil {
+		d.console.Close()
+	}
 	if d.cache != nil {
 		_ = d.cache.Close()
 	}
@@ -163,7 +177,24 @@ func (d *dependencies) connect(ctx context.Context, cfg *config.Config, log *slo
 	// mounting holds a pointer that becomes usable later.
 	d.mu.Lock()
 	d.cache = cache.New(cfg.Env)
+	if cfg.Database.SQLConsoleURL != "" {
+		d.console = database.New()
+	}
 	d.mu.Unlock()
+
+	// The SQL console reads through its own read-only LOGIN role, never through
+	// the application's pool (audit H5). A failure to dial it leaves only the
+	// console unavailable; the rest of the site is unaffected.
+	if console := d.SQLConsoleHandle(); console != nil {
+		consoleCfg := cfg.Database
+		consoleCfg.URL = cfg.Database.SQLConsoleURL
+		consoleCfg.MaxConns, consoleCfg.MinConns = 2, 0
+		consoleCfg.StatementTimeout = 15 * time.Second
+		consoleCfg.RequireRLS = false // the role bypasses RLS by design
+		go retryForever(ctx, log, "sql-console-database", func(ctx context.Context) error {
+			return console.Connect(ctx, consoleCfg)
+		})
+	}
 
 	go retryForever(ctx, log, "database", func(ctx context.Context) error {
 		if err := d.db.Connect(ctx, cfg.Database); err != nil {

@@ -237,3 +237,11 @@ ignores the sequence and keeps numbering with its counter.
 Migration 269 adds `payment_method_override` and `manual_paid_at`. A buyer with order-create permission may replace only an owned, branch-accessible, confirmed shipment's uncreated `needs_connection` invoice. The parent retains `payment_method=stryve`; all other shipments retain their choices. The current method configuration is locked and must be active, checkout-enabled and unarchived. The local invoice cancellation, override, wallet debit (if any), audit and order payment aggregate commit together.
 
 Wallet alternatives use the existing exact shipment debit/refund ledger. Courier reads and collection use the effective shipment method. Cash alternatives settle from recorded delivery collection. Manual alternatives settle only when an issuer's invoice has the same total as that supplier's live manual replacement shipments and its own receipts cover that total; another supplier's or whole-order receipts cannot mark them paid. Billing and commerce expose transaction ports; composition wires the aggregate without module imports. All mutating settlement paths take the parent order lock before invoice/shipment locks.
+
+## Audit 2026-12 fixes (H3, M6, M9, L7)
+
+- A wallet shipment is charged on its first move into any accepted state (`ChargesWalletOnEntry`: confirmed, processing, shipped, in transit, out for delivery, delivered, completed), not only `confirmed`, in the same transaction as the status change and with the same idempotency key. `wallet_paid_at` makes a later confirmation a no-op. Funds short: the move is refused and nothing changes. Delivery by PIN also refuses a wallet shipment that was never charged (`delivery.not_paid`).
+- The website checkout and the assistant claim the cart inside the order transaction (`Order.ConsumeCart`): the cart row is locked, an empty cart refuses the order (`checkout.cart_already_submitted`), and the cart is emptied with the order. REST checkout and negotiation do not set it.
+- A negotiation order needs an active, negotiable variant; the supplier comes from the variant, and the branch must belong to the buyer's organization.
+- Cancelling an order now fails (rolls back) if its open shipments cannot be cancelled, instead of swallowing the error.
+- `/tracking` stays public (owner decision pending, audit L11).

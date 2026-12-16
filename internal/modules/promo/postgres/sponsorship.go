@@ -213,25 +213,54 @@ func whereParam2(orgID int64) string {
 }
 
 // UpdateSponsorshipRequestAdminStatus sets the admin status (approve/reject).
+//
+// A reject withdraws the request and gives its credit back in the same
+// transaction, and only when the UPDATE matched a request that was still
+// pending or approved and not already withdrawn. A second reject, or a reject
+// after the vendor cancelled, matches nothing and refunds nothing (audit M2).
+// An approve here only records notes on a request ActivateSponsorshipRequest
+// already approved; it can never approve a pending one by itself.
 func (r *Repository) UpdateSponsorshipRequestAdminStatus(ctx context.Context, id int64, status promo.AdminStatus, notes string, reviewerID int64) error {
+	var guard string
+	switch status {
+	case promo.AdminRejected:
+		guard = `admin_status IN ('pending','approved') AND status IN ('pending','active')`
+	case promo.AdminApproved:
+		guard = `admin_status = 'approved'`
+	default:
+		return apperr.Validation("sponsorship.invalid_admin_status", "Unsupported admin status.", nil)
+	}
 	return r.db.InTx(database.AsSystem(ctx), func(txCtx context.Context, tx pgx.Tx) error {
-		var orgID *int64
-		_ = database.Soft(txCtx, tx, func() error {
-			return tx.QueryRow(txCtx, `SELECT organization_id FROM promo.sponsorship_requests WHERE id = $1;`, id).Scan(&orgID)
-		})
-
-		tag, err := tx.Exec(txCtx, `
+		var (
+			orgID      *int64
+			purchaseID *int64
+			credits    int
+			itemType   string
+		)
+		err := tx.QueryRow(txCtx, `
 			UPDATE promo.sponsorship_requests
 			SET admin_status = $1,
 			    status = CASE WHEN $1 = 'rejected' THEN 'cancelled' ELSE status END,
 			    admin_notes = $2, reviewed_by = $3, reviewed_at = now(), updated_at = now()
-			WHERE id = $4;
-		`, string(status), notes, reviewerID, id)
+			WHERE id = $4 AND `+guard+`
+			RETURNING organization_id, purchase_id, credits_used, item_type;
+		`, string(status), notes, reviewerID, id).Scan(&orgID, &purchaseID, &credits, &itemType)
+		if database.IsNotFound(err) {
+			return apperr.Conflict("sponsorship.already_reviewed", i18n.TDefault("w4_mod.w4str_250_250"))
+		}
 		if err != nil {
 			return err
 		}
-		if tag.RowsAffected() == 0 {
-			return apperr.NotFound("sponsorship_request")
+
+		if status == promo.AdminRejected && orgID != nil {
+			actor := reviewerID
+			if in, ok := promo.WithdrawalRefund(1, *orgID, id, purchaseID, credits,
+				promo.SponsorshipItemType(itemType), &actor,
+				i18n.TDefault("promo.credits.note.request_rejected")); ok {
+				if _, err := consumeCreditsTx(txCtx, tx, in); err != nil {
+					return fmt.Errorf("promo postgres: refund rejected sponsorship: %w", err)
+				}
+			}
 		}
 
 		if status == promo.AdminRejected {
@@ -291,13 +320,15 @@ func (r *Repository) ActivateSponsorshipRequest(ctx context.Context, id int64, r
 		tag, err := tx.Exec(txCtx, `
 			UPDATE promo.sponsorship_requests
 			SET admin_status = 'approved', status = 'active', reviewed_by = $2, reviewed_at = now(), updated_at = now()
-			WHERE id = $1;
+			WHERE id = $1 AND admin_status = 'pending' AND status = 'pending';
 		`, id, reviewerID)
 		if err != nil {
 			return err
 		}
-		if tag.RowsAffected() == 0 {
-			return apperr.NotFound("sponsorship_request")
+		if tag.RowsAffected() != 1 {
+			// A withdrawn request keeps no reservation; activating it would
+			// run a sponsorship whose credit was already given back.
+			return apperr.Conflict("sponsorship.already_reviewed", i18n.TDefault("w4_mod.w4str_250_250"))
 		}
 
 		// Create the offer_sponsorship row for ranking.
@@ -322,19 +353,41 @@ func (r *Repository) ActivateSponsorshipRequest(ctx context.Context, id int64, r
 	return sr, nil
 }
 
-// CancelSponsorshipRequest cancels a pending request owned by the org.
+// CancelSponsorshipRequest withdraws a pending request owned by the org and
+// gives its reserved credit back, in one transaction.
+//
+// The UPDATE moves admin_status off 'pending' as well as status, so the row
+// never matches again: a repeated cancel affects zero rows, returns not-found
+// and refunds nothing (audit H1). The refund runs only when exactly one row was
+// withdrawn; if the refund fails the cancel rolls back with it.
 func (r *Repository) CancelSponsorshipRequest(ctx context.Context, id, orgID int64) error {
 	return r.db.InTx(ctx, func(txCtx context.Context, tx pgx.Tx) error {
-		tag, err := tx.Exec(txCtx, `
+		var (
+			purchaseID *int64
+			credits    int
+			itemType   string
+		)
+		err := tx.QueryRow(txCtx, `
 			UPDATE promo.sponsorship_requests
-			SET status = 'cancelled', updated_at = now()
-			WHERE id = $1 AND organization_id = $2 AND admin_status = 'pending';
-		`, id, orgID)
+			SET status = 'cancelled', admin_status = 'cancelled', updated_at = now()
+			WHERE id = $1 AND organization_id = $2
+			  AND status = 'pending' AND admin_status = 'pending'
+			RETURNING purchase_id, credits_used, item_type;
+		`, id, orgID).Scan(&purchaseID, &credits, &itemType)
+		if database.IsNotFound(err) {
+			return apperr.NotFound("sponsorship_request")
+		}
 		if err != nil {
 			return err
 		}
-		if tag.RowsAffected() == 0 {
-			return apperr.NotFound("sponsorship_request")
+		in, ok := promo.WithdrawalRefund(1, orgID, id, purchaseID, credits,
+			promo.SponsorshipItemType(itemType), nil,
+			i18n.TDefault("promo.credits.note.request_cancelled"))
+		if !ok {
+			return nil
+		}
+		if _, err := consumeCreditsTx(txCtx, tx, in); err != nil {
+			return fmt.Errorf("promo postgres: refund cancelled sponsorship: %w", err)
 		}
 		return nil
 	})

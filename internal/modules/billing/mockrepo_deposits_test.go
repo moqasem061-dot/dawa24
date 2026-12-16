@@ -137,7 +137,7 @@ func (m *mockBillingRepo) AdminListDetailedDeposits(_ context.Context, _ Deposit
 	return nil, 0, nil
 }
 
-func (m *mockBillingRepo) AdminApproveDepositRequest(_ context.Context, _ int64, _ int64) (*WalletDeposit, *WalletTransaction, error) {
+func (m *mockBillingRepo) AdminApproveDepositRequest(_ context.Context, _ int64, _ int64, _ DepositReviewPin) (*WalletDeposit, *WalletTransaction, error) {
 	return nil, nil, nil
 }
 

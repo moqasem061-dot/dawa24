@@ -166,7 +166,13 @@ func (happyRepo) UpdateRole(ctx context.Context, orgID int64, role *org.Role) er
 
 func (happyRepo) DeleteRole(ctx context.Context, orgID, roleID int64) error { return nil }
 
-func (happyRepo) ListRoles(ctx context.Context, orgID int64) ([]*org.Role, error) { return nil, nil }
+func (happyRepo) ListRoles(ctx context.Context, orgID int64) ([]*org.Role, error) {
+	return []*org.Role{
+		{ID: 1, OrganizationID: orgID, Key: "manager", Permissions: []string{"pharmacy.team.view"}},
+		{ID: 2, OrganizationID: orgID, Key: "org_owner", IsOwner: true},
+		{ID: 3, OrganizationID: orgID, Key: "finance", Permissions: []string{"pharmacy.finance.manage"}},
+	}, nil
+}
 
 func (happyRepo) CountRoleMembers(ctx context.Context, orgID int64) (map[int64]int, error) {
 	return map[int64]int{}, nil

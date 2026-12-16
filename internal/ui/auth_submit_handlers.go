@@ -185,7 +185,12 @@ func (h *UIHandler) RegisterSubmit(w http.ResponseWriter, r *http.Request) {
 		h.renderPage(ctx, w, "render register page email lookup error", pages.RegisterPage(lang, dir, form, h.listCities(ctx), h.listGovernorates(ctx)))
 		return
 	}
-	if registered {
+	// With email verification on, a registered address never receives a code
+	// (SendEmailOTP answers it like any other), so it cannot hold a valid
+	// verification token. Reporting "already registered" before that check would
+	// confirm the address to anyone who submits the form; it is reported only
+	// after the token proves the caller owns the inbox (audit L3).
+	if registered && !h.requireEmailVerification {
 		form.Error = i18n.T(lang, "auth.email.already_registered")
 		h.renderPage(ctx, w, "render register page duplicate email", pages.RegisterPage(lang, dir, form, h.listCities(ctx), h.listGovernorates(ctx)))
 		return
@@ -201,6 +206,11 @@ func (h *UIHandler) RegisterSubmit(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		form.EmailVerified = true
+		if registered {
+			form.Error = i18n.T(lang, "auth.email.already_registered")
+			h.renderPage(ctx, w, "render register page duplicate email", pages.RegisterPage(lang, dir, form, h.listCities(ctx), h.listGovernorates(ctx)))
+			return
+		}
 	} else if verifiedEmailToken != "" {
 		isEmailVerified, _ := mailer.VerifyEmailToken(verifiedEmailToken, cleanEmail, h.phoneSecret())
 		form.EmailVerified = isEmailVerified

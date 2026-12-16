@@ -181,7 +181,7 @@ func (h *UIHandler) VendorAdUpdateSubmit(w http.ResponseWriter, r *http.Request)
 		h.redirectWithNotice(w, r, "/vendor/ads", "error", "لم يتم العثور على الإعلان المطلوب تعديله")
 		return
 	}
-	if existingAd.OrganizationID != nil && *existingAd.OrganizationID != actor.OrganizationID {
+	if existingAd.OrganizationID == nil || *existingAd.OrganizationID != actor.OrganizationID {
 		h.redirectWithNotice(w, r, "/vendor/ads", "error", "غير مصرح لك بتعديل هذا الإعلان")
 		return
 	}

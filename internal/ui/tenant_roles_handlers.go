@@ -218,7 +218,7 @@ func (h *UIHandler) tenantRoleCreate(w http.ResponseWriter, r *http.Request) {
 		Key:            r.PostFormValue("key"),
 		Name:           formName(r),
 		Description:    r.PostFormValue("description"),
-		Permissions:    r.Form["permissions"],
+		Permissions:    grantablePermissions(actor, r.Form["permissions"]),
 		CreatedBy:      actor.UserID,
 	})
 	if err != nil {
@@ -240,12 +240,22 @@ func (h *UIHandler) tenantRoleUpdate(w http.ResponseWriter, r *http.Request) {
 	roleID, _ := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	_ = r.ParseForm()
 
+	permissions := r.Form["permissions"]
+	if boundedByOwnGrant(actor) {
+		existing, err := h.orgSvc.GetRole(ctx, actor.OrganizationID, roleID)
+		if err != nil {
+			h.redirectWithNotice(w, r, base, "error", i18n.T(langOf(r), "tenant.roles.not_found"))
+			return
+		}
+		permissions = editedPermissions(actor, grantsFor(existing, scope), permissions)
+	}
+
 	if _, err := h.orgSvc.UpdateRole(ctx, roleID, org.RoleInput{
 		OrganizationID: actor.OrganizationID,
 		Scope:          scope,
 		Name:           formName(r),
 		Description:    r.PostFormValue("description"),
-		Permissions:    r.Form["permissions"],
+		Permissions:    permissions,
 		CreatedBy:      actor.UserID,
 	}); err != nil {
 		h.redirectWithNotice(w, r, base+"/"+chi.URLParam(r, "id"), "error", h.safeMessage(err, langOf(r)))
@@ -280,6 +290,16 @@ func (h *UIHandler) tenantMemberRoleAssign(w http.ResponseWriter, r *http.Reques
 	}
 	memberID, _ := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	roleID, _ := strconv.ParseInt(r.PostFormValue("role_id"), 10, 64)
+
+	// Assigning a role is granting its permissions, so it is bounded by the
+	// assigner's own grant, and the owner role is never handed out here (L10).
+	if boundedByOwnGrant(actor) {
+		role, err := h.orgSvc.GetRole(ctx, actor.OrganizationID, roleID)
+		if err != nil || role == nil || role.IsOwner || role.Key == "org_owner" || !actor.CanAll(role.Permissions...) {
+			h.redirectWithNotice(w, r, base, "error", i18n.T(langOf(r), "tenant.roles.above_own_grant"))
+			return
+		}
+	}
 
 	if err := h.orgSvc.AssignMemberRole(ctx, actor.OrganizationID, memberID, roleID); err != nil {
 		h.redirectWithNotice(w, r, base, "error", h.safeMessage(err, langOf(r)))
