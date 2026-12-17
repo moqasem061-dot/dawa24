@@ -175,3 +175,9 @@ and a raw browser string, and two rows could fill a laptop screen.
 **Behaviour changes (security audit run 6).**
 - Registration stores the licence attachment only after Turnstile and every field check pass, caps it at 10 MB for anonymous visitors, and deletes it (disk, renditions, object storage) if account creation then fails.
 - Branch Google Maps links are accepted only as https links to a Google Maps host (`internal/shared/mapsurl`), in the registration, customer and admin branch forms. Stored links that do not pass are no longer rendered as links (supplier delivery card, admin and customer branch lists).
+
+## Location pickers (2026-12-17)
+
+`maps.js` «موقعي الحالي» used to apply the first, low-accuracy fix (and a cached one up to a minute old) and report success. On a desktop with no GPS that fix comes from Wi-Fi or the internet provider's IP and can name another governorate (a pharmacy in Sohag was saved in Cairo). It now watches for up to 15 s with high accuracy and no cache, keeps the most accurate reading, stops early under 100 m, applies readings up to 5 km with a warning above 1.5 km, refuses coarser (IP-level) fixes, states the accuracy, and stops as soon as the person places the pin themselves. A branch form whose pin is still on the untouched default (central Cairo) asks once before saving (`data-require-location`).
+
+Any Google Maps link pasted into a picker's link field — full links (`!3d…!4d`, `@lat,lng`, `?q=`, `query=`, `/place/lat,lng`), bare coordinates, degree format, Arabic-Indic digits, and short `maps.app.goo.gl` links — moves the pin and fills the city, governorate and address like a click on the map. Full links are read in the browser (`dawaParseMapsCoords`); short links go to `GET /geo/maps-link` (public, 20/min per IP), which follows redirects by hand through Google hosts only (`mapsurl.Clean` on every hop, consent pages read from `continue=`) and parses with `mapsurl.Coordinates`.

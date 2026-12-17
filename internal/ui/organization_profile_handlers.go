@@ -95,6 +95,7 @@ func (h *UIHandler) OrganizationProfilePage(w http.ResponseWriter, r *http.Reque
 		Sections:        pages.BuildOrganizationSections(lang, stored, pending),
 		NoticeKind:      r.URL.Query().Get("notice_type"),
 		Notice:          r.URL.Query().Get("notice_msg"),
+		NoticeSection:   r.URL.Query().Get("notice_section"),
 	}
 	if view.IsVendor {
 		view.PublicURL = fmt.Sprintf("/suppliers/%d", orgID)
@@ -195,7 +196,10 @@ func organizationProfileNotice(
 ) {
 	target := fmt.Sprintf("%s?notice_type=%s&notice_msg=%s", base, kind, url.QueryEscape(msg))
 	if section != "" {
-		target += "#section-" + string(section)
+		// The page is long and the browser keeps its scroll position, so a
+		// notice at the top went unseen and a refused save looked like
+		// nothing happened. The section shows its own result.
+		target += "&notice_section=" + url.QueryEscape(string(section)) + "#section-" + string(section)
 	}
 	http.Redirect(w, r, target, http.StatusSeeOther)
 }

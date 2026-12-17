@@ -225,3 +225,8 @@ reload when the run completes.
 - The generated CSV uses the sample template's headers, except quantity (`الكمية`): the sample's `الكمية المطلوبة` is **not** guessed as quantity by `pipeline.Inspect` (existing gap in `productmatch`; the plain header is). A column nobody fills is left out.
 - Options are the organization's saved profile (criteria, tolerance, default quantity, saving products, match score and language); AI matching is on only when the profile has it on, the Gateway is enabled and the organization has an AI key, exactly the form's rule. `Start` saves the profile again, unchanged.
 - A draft whose file save failed would stay in history without a file; the adapter validates the CSV with `Inspect` before `Start` to make that rare.
+
+
+## Order-list column vocabulary (2026-12-17)
+
+The shared header vocabulary blocks "طلب"/"order" from quantity (in a stock file they name a minimum order). In a shopping list they are the quantity, so «الكمية المطلوبة», «كمية الطلب», «المطلوب», «عدد العلب», «النواقص», "Order Qty", "Requested Qty", "Boxes" and similar were left unmapped and every line got the default quantity. `productmatch/order_headers.go` adds order-only vocabulary, applied only for `OrderFields`, that can raise quantity, name and code evidence but never lowers anything; a price, discount, date or total column is never taken for quantity. ERP smart orders now complete automatically (see erp.md).

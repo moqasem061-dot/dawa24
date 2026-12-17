@@ -69,7 +69,7 @@ func MapPicker(props MapPickerProps) templ.Component {
 		}
 		mapID := fmt.Sprintf("leaflet-map-%s-%d", namePrefix, int(latVal*1000)%100000)
 		gmapsLinkURL := fmt.Sprintf("https://www.google.com/maps?q=%.8f,%.8f", latVal, lonVal)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"map-picker-container s-map-picker\" data-map-picker><input type=\"hidden\" name=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"map-picker-container s-map-picker\" data-map-picker data-require-location><input type=\"hidden\" name=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -115,7 +115,7 @@ func MapPicker(props MapPickerProps) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "</span></div><div class=\"stack-sm s-map-picker-address\">انقر على الخريطة أو اسحب المؤشر لتحديد موقع المنشأة بدقة</div></div><!-- Toolbar Buttons --><div class=\"stack-sm s-map-picker-actions\"><!-- Current Location GPS Button --><button type=\"button\" class=\"btn btn-secondary btn-sm s-map-picker-btn\" data-locate-me-btn title=\"تحديد موقعي الحالي بدقة\"><span>موقعي الحالي</span></button><!-- Google Maps Link Button --><a href=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "</span></div><div class=\"stack-sm s-map-picker-address\">انقر على الخريطة أو اسحب المؤشر لتحديد موقع المنشأة بدقة. على الكمبيوتر قد يكون «موقعي الحالي» تقريبياً، فالأدق لصق رابط خرائط Google.</div></div><!-- Toolbar Buttons --><div class=\"stack-sm s-map-picker-actions\"><!-- Current Location GPS Button --><button type=\"button\" class=\"btn btn-secondary btn-sm s-map-picker-btn\" data-locate-me-btn title=\"تحديد موقعي الحالي بدقة\"><span>موقعي الحالي</span></button><!-- Google Maps Link Button --><a href=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -311,14 +311,14 @@ func MapPicker(props MapPickerProps) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "<div class=\"stack-sm s-span-all\"><label class=\"form-label text-xs s-map-picker-label\">رابط الموقع على خرائط Google Maps</label> <input type=\"url\" name=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "<div class=\"stack-sm s-span-all\"><label class=\"form-label text-xs s-map-picker-label\">أو الصق رابط موقعك من خرائط Google</label> <input type=\"text\" inputmode=\"url\" dir=\"ltr\" name=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var17 string
 		templ_7745c5c3_Var17, templ_7745c5c3_Err = templ.ResolveAttributeValue(fmt.Sprintf("%s_google_maps_url", namePrefix))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/ui/components/map_picker.templ`, Line: 153, Col: 57}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/ui/components/map_picker.templ`, Line: 155, Col: 57}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var17)
 		if templ_7745c5c3_Err != nil {
@@ -331,13 +331,13 @@ func MapPicker(props MapPickerProps) templ.Component {
 		var templ_7745c5c3_Var18 string
 		templ_7745c5c3_Var18, templ_7745c5c3_Err = templ.ResolveAttributeValue(gmapsLinkURL)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/ui/components/map_picker.templ`, Line: 154, Col: 25}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/ui/components/map_picker.templ`, Line: 156, Col: 25}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var18)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "\" class=\"form-control tabular-nums text-xs w-full\" placeholder=\"https://maps.google.com/?q=...\" data-map-google-url></div></div></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "\" class=\"form-control tabular-nums text-xs w-full\" placeholder=\"https://maps.app.goo.gl/...\" data-map-google-url><p class=\"form-hint\">افتح موقعك في خرائط Google ثم «مشاركة» ← «نسخ الرابط» والصقه هنا (يدعم الروابط المختصرة والإحداثيات). يُنقل المؤشر ويُملأ العنوان والمنطقة تلقائياً.</p></div></div></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

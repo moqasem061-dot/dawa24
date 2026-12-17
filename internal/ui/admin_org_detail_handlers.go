@@ -288,7 +288,7 @@ func (h *UIHandler) AdminOrgEditSubmit(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if maxPrice.Minor() < minPrice.Minor() {
+	if !org.OrderLimitsValid(minPrice, maxPrice) {
 		maxPrice = minPrice
 	}
 

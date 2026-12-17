@@ -99,7 +99,7 @@ templ VendorBranchesForm(data VendorBranchesData, lang string) {
 					{ i18n.T(lang, "vendor_branches.lbl_map_section") }
 				</label>
 
-				<div id="vendor-branch-map-picker" data-map-picker data-default-lat="30.0444" data-default-lon="31.2357" class="border rounded-xl overflow-hidden bg-surface-sunken position-relative">
+				<div id="vendor-branch-map-picker" data-map-picker data-require-location data-default-lat="30.0444" data-default-lon="31.2357" class="border rounded-xl overflow-hidden bg-surface-sunken position-relative">
 					<div class="map-container map-canvas"></div>
 					
 					<div class="flex-between items-center p-2 bg-surface-raised border-t text-xs">

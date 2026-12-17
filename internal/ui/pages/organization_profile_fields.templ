@@ -39,11 +39,12 @@ templ organizationLimitsFields(s OrganizationProfileSection) {
 		<div>
 			<label class="form-label" for="min_order_price">الحد الأدنى لقيمة الطلب <span class="text-danger">*</span></label>
 			<input id="min_order_price" type="number" step="0.01" min="0" name="min_order_price" value={ s.Fields["min_order_price"] } required class="form-input font-bold tabular-nums" dir="ltr" placeholder="10.00"/>
+			<p class="form-hint">لن يُقبل طلب من منشأتك بقيمة أقل من هذا الحد.</p>
 		</div>
 		<div>
 			<label class="form-label" for="max_order_price">الحد الأقصى لقيمة الطلب <span class="text-danger">*</span></label>
-			<input id="max_order_price" type="number" step="0.01" min="0" name="max_order_price" value={ s.Fields["max_order_price"] } required class="form-input font-bold tabular-nums" dir="ltr" placeholder="50000.00"/>
-			<p class="form-hint">لا يمكن أن يقل الحد الأقصى عن الحد الأدنى.</p>
+			<input id="max_order_price" type="number" step="0.01" min="0" name="max_order_price" value={ s.Fields["max_order_price"] } required class="form-input font-bold tabular-nums" dir="ltr" placeholder="0.00"/>
+			<p class="form-hint">اكتب 0 إذا لم يكن هناك حد أقصى. إن وُجد فلا يقل عن الحد الأدنى.</p>
 		</div>
 	</div>
 }

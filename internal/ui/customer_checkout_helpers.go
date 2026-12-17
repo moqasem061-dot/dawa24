@@ -66,6 +66,16 @@ func checkoutValidationMessage(lang string, err error) (string, bool) {
 			return fmt.Sprintf("إجمالي الطلب (%s ج.م) أقل من الحد الأدنى المطلوب للعرض (%s ج.م). أضف أصنافاً أو ارفع الكمية ثم أعد المحاولة.", total, min), true
 		}
 		return "إجمالي الطلب أقل من الحد الأدنى المطلوب لهذا العرض. أضف أصنافاً أو ارفع الكمية ثم أعد المحاولة.", true
+	case ae.Code == "checkout.vendor_min_not_met":
+		if ae.Fields != nil && ae.Fields["order_total"] != "" && ae.Fields["min_order_total"] != "" {
+			return fmt.Sprintf("قيمة طلبك من أحد الموردين (%s ج.م) أقل من الحد الأدنى الذي يقبله (%s ج.م). أضف أصنافاً من نفس المورد أو ارفع الكمية ثم أعد المحاولة.", ae.Fields["order_total"], ae.Fields["min_order_total"]), true
+		}
+		return "قيمة طلبك من أحد الموردين أقل من الحد الأدنى الذي يقبله.", true
+	case ae.Code == "checkout.vendor_max_exceeded":
+		if ae.Fields != nil && ae.Fields["order_total"] != "" && ae.Fields["max_order_total"] != "" {
+			return fmt.Sprintf("قيمة طلبك من أحد الموردين (%s ج.م) أعلى من الحد الأقصى الذي يقبله للطلب الواحد (%s ج.م). قسّم الطلب أو قلّل الكمية ثم أعد المحاولة.", ae.Fields["order_total"], ae.Fields["max_order_total"]), true
+		}
+		return "قيمة طلبك من أحد الموردين أعلى من الحد الأقصى الذي يقبله للطلب الواحد.", true
 	case ae.Code == "item.vendor_required":
 		return "تعذر تحديد المورد لأحد سطور السلة. احذف السطر وأعد إضافته من صفحة العرض، ثم أعد المحاولة.", true
 	case ae.Code == "checkout.empty_cart":

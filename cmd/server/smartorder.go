@@ -44,10 +44,11 @@ func wireSmartOrder(
 	ai gateway.Client,
 	publisher *progress.Publisher,
 	log *slog.Logger,
-) *smartorder.Service {
+) (*smartorder.Service, *smartOrderAutopilot) {
 	if db == nil || uiHandler == nil {
-		return nil
+		return nil, nil
 	}
+	var auto *smartOrderAutopilot
 
 	// Decorated so every event and status change announces itself. The buyer's
 	// screen used to ask for the number twice a second for the whole run.
@@ -63,7 +64,15 @@ func wireSmartOrder(
 	// Process in this process. The River worker stays registered for
 	// deployments that run it, and the two cannot collide: the runner only
 	// claims a run that is still `queued`. See smartorder_runner.go.
-	uiHandler.SetSmartOrder(svc, inlineSmartOrderRunner(db, orgSvc, commSvc, ai, publisher, log))
+	execute := newSmartOrderExecutor(db, orgSvc, commSvc, ai, publisher, log)
+	uiHandler.SetSmartOrder(svc, func(_ context.Context, runID, orgID int64) error {
+		go func() {
+			ctx, cancel := context.WithTimeout(database.WithTenant(context.Background(), orgID), smartOrderRunTimeout)
+			defer cancel()
+			_ = execute(ctx, runID, orgID)
+		}()
+		return nil
+	})
 
 	if commSvc != nil {
 		fin := smartorder.NewFinalizer(
@@ -75,8 +84,9 @@ func wireSmartOrder(
 			fin.SetRevalidator(smartOrderMatcherPort{svc: newMatchingService(db)})
 		}
 		uiHandler.SetFinalizer(fin)
+		auto = &smartOrderAutopilot{svc: svc, repo: repo, execute: execute, fin: fin, log: log}
 	}
-	return svc
+	return svc, auto
 }
 
 // placeSmartOrder adapts commerce checkout.

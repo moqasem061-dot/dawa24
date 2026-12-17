@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -15,7 +16,6 @@ import (
 	"github.com/moqasem061-dot/dawa24/internal/platform/database"
 	"github.com/moqasem061-dot/dawa24/internal/platform/gateway"
 	"github.com/moqasem061-dot/dawa24/internal/platform/progress"
-	"github.com/moqasem061-dot/dawa24/internal/ui"
 )
 
 // Running a smart order from the web process.
@@ -43,15 +43,22 @@ import (
 // bounded, so a wedged run releases its slot instead of living forever.
 const smartOrderRunTimeout = 20 * time.Minute
 
-// inlineSmartOrderRunner processes a run inside the web process.
-func inlineSmartOrderRunner(
+// smartOrderExecutor processes one queued run to completion, synchronously.
+// It marks the run failed on error or panic and returns the error. The
+// caller owns the context, which must not be a request's.
+type smartOrderExecutor func(ctx context.Context, runID, orgID int64) error
+
+// newSmartOrderExecutor builds the pipeline once and returns the function
+// that drives a run through it. The website runs it in a goroutine
+// (wireSmartOrder); the ERP autopilot runs it inline in its own.
+func newSmartOrderExecutor(
 	db *database.DB,
 	orgSvc *org.Service,
 	commSvc *commerce.Service,
 	ai gateway.Client,
 	publisher *progress.Publisher,
 	log *slog.Logger,
-) ui.SmartOrderEnqueueFunc {
+) smartOrderExecutor {
 	// The same decorated repository the service uses: this is the half that
 	// actually writes the events a watching screen is waiting for.
 	repo := smartorder.WithProgressNotifications(smartorderPG.New(db), publisher)
@@ -91,30 +98,30 @@ func inlineSmartOrderRunner(
 		runner.SetMatcher(smartOrderMatcherPort{svc: newMatchingService(db)})
 	}
 
-	return func(_ context.Context, runID, orgID int64) error {
-		go func() {
-			defer func() {
-				if rec := recover(); rec != nil {
-					log.Error("smart order run panicked", "run_id", runID, "panic", rec)
-					_ = repo.UpdateRunStatus(context.Background(), runID,
-						smartorder.StatusFailed, 3, "internal error while processing")
-				}
-			}()
+	return func(ctx context.Context, runID, orgID int64) (err error) {
+		defer func() {
+			if rec := recover(); rec != nil {
+				log.Error("smart order run panicked", "run_id", runID, "panic", rec)
+				_ = repo.UpdateRunStatus(context.Background(), runID,
+					smartorder.StatusFailed, 3, "internal error while processing")
+				err = fmt.Errorf("smart order run panicked: %v", rec)
+			}
+		}()
 
-			runCtx := database.WithTenant(context.Background(), orgID)
+		runCtx := database.WithTenant(ctx, orgID)
+		if _, ok := authctx.From(runCtx); !ok {
 			runCtx = authctx.ContextWithActor(runCtx, authctx.Actor{
 				OrganizationID: orgID,
 				OrgID:          orgID,
 				Role:           "customer",
 			})
-			ctx, cancel := context.WithTimeout(runCtx, smartOrderRunTimeout)
-			defer cancel()
+		}
 
-			if err := executeSmartOrderRun(ctx, repo, runner, orgSvc, runID, orgID, log); err != nil {
-				log.ErrorContext(ctx, "smart order run failed", "run_id", runID, "error", err)
-				_ = repo.UpdateRunStatus(ctx, runID, smartorder.StatusFailed, 3, err.Error())
-			}
-		}()
+		if err := executeSmartOrderRun(runCtx, repo, runner, orgSvc, runID, orgID, log); err != nil {
+			log.ErrorContext(runCtx, "smart order run failed", "run_id", runID, "error", err)
+			_ = repo.UpdateRunStatus(runCtx, runID, smartorder.StatusFailed, 3, err.Error())
+			return err
+		}
 		return nil
 	}
 }

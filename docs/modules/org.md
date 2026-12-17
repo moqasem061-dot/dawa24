@@ -85,3 +85,8 @@ the checkout modal. Existing duplicates stay as they are.
 - The members JSON API goes through `AddMemberGuarded`, `UpdateMemberRoleGuarded` and `RemoveMemberGuarded`: the role must be one of the organization's own roles, never the owner role, never above the caller's own permissions; the owner's membership cannot be edited or removed.
 - `POST /api/v1/org/organizations` makes the caller the owner, ignores `credit_limit` and `payment_terms_days`, and refuses callers who already belong to an organization and platform staff.
 - A company role editor grants only permissions they hold (`grantablePermissions`); assigning a role is bounded the same way.
+
+
+## Order value limits section (2026-12-17)
+
+The profile's «حدود قيمة الطلب» section could not be saved when the minimum was raised above the legacy default maximum (50.00): `org_price_range` refused it, and the refusal was shown at the top of a long page while the browser stayed scrolled at the section, so the save looked like it did nothing. A maximum of 0 now means "no maximum" (`org.OrderLimitsValid`, migration 278), and every section shows its own save result beside its button (`notice_section`). The limits are enforced at checkout (see commerce).

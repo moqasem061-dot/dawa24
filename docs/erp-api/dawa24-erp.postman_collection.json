@@ -3235,10 +3235,10 @@
     },
     {
       "name": "05 Smart order - الطلب الذكي",
-      "description": "For pharmacies: send a product list and Dawa24 prepares a smart order for the user to continue. / للصيدليات: أرسل قائمة أصناف وكميات وتجهز دواء24 طلباً ذكياً يكمله المستخدم.",
+      "description": "For pharmacies: send a product list and Dawa24 matches it, chooses suppliers and places the order automatically. / للصيدليات: أرسل قائمة أصناف وكميات فتطابقها دواء24 وتختار المورّدين وتنشئ الطلب تلقائياً.",
       "item": [
         {
-          "name": "1. Create a smart-order draft - إنشاء مسودة طلب ذكي",
+          "name": "1. Place a smart order (automatic) - إنشاء طلب ذكي تلقائي",
           "request": {
             "method": "POST",
             "header": [
@@ -3262,7 +3262,7 @@
                 "smart-orders"
               ]
             },
-            "description": "**What it does:** sends a list of products with quantities. Dawa24 creates a smart order (طلب ذكي) and parks it at the column-mapping step. **Nothing is matched and nothing is ordered.** The user opens `continueUrl` (or Smart order history, then Continue), confirms the columns and carries on as with an uploaded file.\n\n**Fields:**\n| Field | Required | Meaning |\n|---|---|---|\n| reference | yes | Your own unique number for this list (max 100). Sending it again with the same list returns the same draft |\n| name | no | A name for the list (max 120) |\n| items[].productName / barcode / sku | at least one | Product name, barcode or your own code |\n| items[].quantity | yes | Whole number from 1 to 100000 |\n\n1 to 5000 items per request. Needs the key permission `erp.smartorder.write`, a buying user and a receiving branch on the key.\n\n**The reply** is `201` for a new draft and `200` when the same `reference` and list were already sent. The same `reference` with a different list is refused (409).\n\n**ماذا يفعل:** يرسل قائمة أصناف وكميات، فتنشئ دواء24 طلباً ذكياً وتتركه عند خطوة ربط الأعمدة. **لا تتم مطابقة ولا يُرسل أي طلب.** يفتح المستخدم `continueUrl` (أو سجل الطلبات الذكية ثم متابعة)، يؤكد الأعمدة ويكمل كما لو رفع ملفاً.\n\n**المرجع `reference`:** رقمك الفريد لهذه القائمة؛ إعادة إرساله مع القائمة نفسها ترجع المسودة نفسها. يلزم للمفتاح صلاحية `erp.smartorder.write` ومستخدم شراء وفرع استلام.",
+            "description": "**What it does:** sends a list of products with quantities. Dawa24 completes the smart order (طلب ذكي) on its own, exactly as a person would on the website: maps the columns, matches every line to a Dawa24 product, chooses a supplier per line by the organization's saved smart-order settings, and **places the purchase order**. The reply comes as soon as the order is queued (`state: queued`); read the result with **2. Read a smart order's result**.\n\n**Safety:** a line is ordered only when its product is identified with confidence (barcode, your code, a saved matching decision, an exact name, or a name match that passed every strength, dosage-form and look-alike check). Anything less is not ordered and is reported with its reason. Nothing is ever substituted.\n\n**Fields:**\n| Field | Required | Meaning |\n|---|---|---|\n| reference | yes | Your own unique number for this list (max 100). Sending it again with the same list returns the same smart order |\n| name | no | A name for the list (max 120) |\n| items[].productName / barcode / sku | at least one | Product name, barcode or your own code |\n| items[].quantity | yes | Whole number from 1 to 100000 |\n\n1 to 5000 items per request. Needs the key permission `erp.smartorder.write`, a buying user and a receiving branch on the key.\n\n**ماذا يفعل:** يرسل قائمة أصناف وكميات، فتكمل دواء24 الطلب الذكي تلقائياً كما يفعله المستخدم: ربط الأعمدة، مطابقة كل صنف، اختيار المورّد حسب إعدادات المنشأة، ثم **إنشاء أمر الشراء**. الصنف الذي لا تتأكد مطابقته لا يُطلب ويظهر سببه في نتيجة الطلب. يلزم للمفتاح صلاحية `erp.smartorder.write` ومستخدم شراء وفرع استلام.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"reference\": \"PLUGIN-2026-000123\",\n  \"name\": \"طلب الأسبوع\",\n  \"items\": [\n    {\n      \"productName\": \"Panadol Extra 24 tab\",\n      \"barcode\": \"6221024000123\",\n      \"sku\": \"PX24\",\n      \"quantity\": 3\n    },\n    {\n      \"productName\": \"أوجمنتين 1 جم 14 قرص\",\n      \"barcode\": \"6221024000456\",\n      \"quantity\": 12\n    },\n    {\n      \"productName\": \"Cataflam 50 mg 20 tab\",\n      \"sku\": \"CF50\",\n      \"quantity\": 6\n    }\n  ]\n}",
@@ -3318,10 +3318,10 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"status\": \"ok\",\n  \"requestId\": \"7c19a3e5d2b04861\",\n  \"data\": {\n    \"smartOrderId\": \"0b0f9c1e-0000-4000-8000-000000000001\",\n    \"runNumber\": \"SO-2026-000012\",\n    \"state\": \"draft\",\n    \"step\": 2,\n    \"itemCount\": 3,\n    \"continueUrl\": \"https://dawa24.example/customer/smart-order/0b0f9c1e-0000-4000-8000-000000000001/mapping\",\n    \"createdAt\": \"2026-11-24T09:30:00Z\"\n  }\n}"
+              "body": "{\n  \"status\": \"ok\",\n  \"requestId\": \"7c19a3e5d2b04861\",\n  \"data\": {\n    \"smartOrderId\": \"0b0f9c1e-0000-4000-8000-000000000001\",\n    \"runNumber\": \"SO-2026-000012\",\n    \"state\": \"queued\",\n    \"step\": 3,\n    \"itemCount\": 3,\n    \"continueUrl\": \"https://dawa24.example/customer/smart-order/0b0f9c1e-0000-4000-8000-000000000001/progress\",\n    \"createdAt\": \"2026-11-24T09:30:00Z\"\n  }\n}"
             },
             {
-              "name": "201 Draft created",
+              "name": "201 Created and queued",
               "originalRequest": {
                 "method": "POST",
                 "header": [
@@ -3355,7 +3355,7 @@
                   }
                 }
               },
-              "status": "Draft created",
+              "status": "Created and queued",
               "code": 201,
               "_postman_previewlanguage": "json",
               "header": [
@@ -3364,7 +3364,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"status\": \"ok\",\n  \"requestId\": \"4b7e2d90c1a84f63\",\n  \"data\": {\n    \"smartOrderId\": \"0b0f9c1e-0000-4000-8000-000000000001\",\n    \"runNumber\": \"SO-2026-000012\",\n    \"state\": \"draft\",\n    \"step\": 2,\n    \"itemCount\": 3,\n    \"continueUrl\": \"https://dawa24.example/customer/smart-order/0b0f9c1e-0000-4000-8000-000000000001/mapping\",\n    \"createdAt\": \"2026-11-24T09:30:00Z\"\n  }\n}"
+              "body": "{\n  \"status\": \"ok\",\n  \"requestId\": \"4b7e2d90c1a84f63\",\n  \"data\": {\n    \"smartOrderId\": \"0b0f9c1e-0000-4000-8000-000000000001\",\n    \"runNumber\": \"SO-2026-000012\",\n    \"state\": \"queued\",\n    \"step\": 3,\n    \"itemCount\": 3,\n    \"continueUrl\": \"https://dawa24.example/customer/smart-order/0b0f9c1e-0000-4000-8000-000000000001/progress\",\n    \"createdAt\": \"2026-11-24T09:30:00Z\"\n  }\n}"
             },
             {
               "name": "403 Key lacks erp.smartorder.write",
@@ -3779,6 +3779,170 @@
                 }
               ],
               "body": "{\n  \"status\": \"error\",\n  \"requestId\": \"a41f7c2e9b0d4e63\",\n  \"error\": {\n    \"code\": \"ERP_VALIDATION\",\n    \"message\": {\n      \"ar\": \"بيانات الطلب غير صالحة.\",\n      \"en\": \"The request data is not valid.\"\n    },\n    \"details\": {\n      \"fields\": [\n        \"reference\"\n      ]\n    }\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Reply status is ok', () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. Read a smart order's result - نتيجة الطلب الذكي",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/erp/v1/smart-orders/:smartOrderId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "erp",
+                "v1",
+                "smart-orders",
+                ":smartOrderId"
+              ],
+              "variable": [
+                {
+                  "key": "smartOrderId",
+                  "value": "{{smartOrderId}}"
+                }
+              ]
+            },
+            "description": "**What it does:** returns what the smart order did: `state` (`processing`, `ordered`, `partially_ordered`, `not_ordered`, `needs_review`, `failed`), the `orderId` placed, and every line `ordered`, `skipped` (with `reason`) or `pending`. Poll every few seconds until `state` is no longer `processing`.\n\n**ماذا يفعل:** يرجع نتيجة الطلب الذكي: حالته ورقم أمر الشراء، وكل صنف هل طُلب أم لا ولماذا. كرر الطلب كل بضع ثوانٍ حتى تنتهي المعالجة."
+          },
+          "response": [
+            {
+              "name": "200 Success",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/erp/v1/smart-orders/:smartOrderId",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "erp",
+                    "v1",
+                    "smart-orders",
+                    ":smartOrderId"
+                  ],
+                  "variable": [
+                    {
+                      "key": "smartOrderId",
+                      "value": "{{smartOrderId}}"
+                    }
+                  ]
+                }
+              },
+              "status": "Success",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"ok\",\n  \"requestId\": \"6e2a9c4b1d7f4038\",\n  \"data\": {\n    \"smartOrderId\": \"0b0f9c1e-0000-4000-8000-000000000001\",\n    \"runNumber\": \"SO-2026-000012\",\n    \"state\": \"partially_ordered\",\n    \"step\": 5,\n    \"orderId\": 48213,\n    \"itemCount\": 3,\n    \"orderedCount\": 2,\n    \"skippedCount\": 1,\n    \"estimatedTotal\": \"1284.50\",\n    \"message\": null,\n    \"createdAt\": \"2026-12-17T09:30:00Z\",\n    \"finalizedAt\": \"2026-12-17T09:31:12Z\",\n    \"items\": [\n      {\n        \"row\": 1,\n        \"productName\": \"Panadol Extra 24 tab\",\n        \"sku\": \"PX24\",\n        \"barcode\": \"6221024000123\",\n        \"quantity\": 3,\n        \"status\": \"ordered\",\n        \"reason\": null,\n        \"dawa24ProductId\": 45000,\n        \"dawa24ProductName\": \"بانادول اكسترا 24 قرص\",\n        \"matchBasis\": \"identifier\",\n        \"matchConfidence\": 1,\n        \"supplierId\": 812,\n        \"unitNetPrice\": \"54.69\"\n      },\n      {\n        \"row\": 2,\n        \"productName\": \"أوجمنتين 1 جم 14 قرص\",\n        \"sku\": \"\",\n        \"barcode\": \"6221024000456\",\n        \"quantity\": 12,\n        \"status\": \"ordered\",\n        \"reason\": null,\n        \"dawa24ProductId\": 51805,\n        \"dawa24ProductName\": \"أوجمنتين 1 جم 14 قرص\",\n        \"matchBasis\": \"identifier\",\n        \"matchConfidence\": 1,\n        \"supplierId\": 812,\n        \"unitNetPrice\": \"88.20\"\n      },\n      {\n        \"row\": 3,\n        \"productName\": \"Cataflam 20 tab\",\n        \"sku\": \"CF50\",\n        \"barcode\": \"\",\n        \"quantity\": 6,\n        \"status\": \"skipped\",\n        \"reason\": \"low_confidence_match\",\n        \"dawa24ProductId\": 46798,\n        \"dawa24ProductName\": \"كتافلام 50 مجم 20 قرص\",\n        \"matchBasis\": \"similarity\",\n        \"matchConfidence\": 0.78,\n        \"supplierId\": null,\n        \"unitNetPrice\": null\n      }\n    ]\n  }\n}"
+            },
+            {
+              "name": "403 Key lacks erp.smartorder.write",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/erp/v1/smart-orders/:smartOrderId",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "erp",
+                    "v1",
+                    "smart-orders",
+                    ":smartOrderId"
+                  ],
+                  "variable": [
+                    {
+                      "key": "smartOrderId",
+                      "value": "{{smartOrderId}}"
+                    }
+                  ]
+                }
+              },
+              "status": "Key lacks erp.smartorder.write",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"error\",\n  \"requestId\": \"a41f7c2e9b0d4e63\",\n  \"error\": {\n    \"code\": \"ERP_SCOPE_MISSING\",\n    \"message\": {\n      \"ar\": \"المفتاح لا يملك الصلاحية المطلوبة لهذه العملية.\",\n      \"en\": \"The key does not have the permission this call needs.\"\n    },\n    \"details\": {\n      \"requiredScope\": \"erp.smartorder.write\"\n    }\n  }\n}"
+            },
+            {
+              "name": "404 No smart order with this id",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/erp/v1/smart-orders/:smartOrderId",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "erp",
+                    "v1",
+                    "smart-orders",
+                    ":smartOrderId"
+                  ],
+                  "variable": [
+                    {
+                      "key": "smartOrderId",
+                      "value": "{{smartOrderId}}"
+                    }
+                  ]
+                }
+              },
+              "status": "No smart order with this id",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"error\",\n  \"requestId\": \"a41f7c2e9b0d4e63\",\n  \"error\": {\n    \"code\": \"ERP_NOT_FOUND\",\n    \"message\": {\n      \"ar\": \"العنصر المطلوب غير موجود.\",\n      \"en\": \"The requested item was not found.\"\n    },\n    \"details\": null\n  }\n}"
             }
           ],
           "event": [

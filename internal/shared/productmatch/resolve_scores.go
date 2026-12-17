@@ -19,6 +19,9 @@ func scorePairs(headers []string, shapes []*shape, vocab *Vocabulary, fields *Fi
 			header = headers[col]
 		}
 		evidence := headerEvidence(header)
+		if fields == OrderFields {
+			evidence = orderContextEvidence(header, evidence)
+		}
 		for _, he := range evidence {
 			if he.Score >= scoreStrong && !he.Blocked {
 				named[col] = true

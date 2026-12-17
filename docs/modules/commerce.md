@@ -245,3 +245,8 @@ Wallet alternatives use the existing exact shipment debit/refund ledger. Courier
 - A negotiation order needs an active, negotiable variant; the supplier comes from the variant, and the branch must belong to the buyer's organization.
 - Cancelling an order now fails (rolls back) if its open shipments cannot be cancelled, instead of swallowing the error.
 - `/tracking` stays public (owner decision pending, audit L11).
+
+
+## Supplier order value limits (2026-12-17)
+
+`org.organizations.min_order_price` / `max_order_price` (a supplier's minimum and maximum value for one order) were stored and shown but never enforced: the cart only warned below the minimum. Checkout now refuses a supplier's share whose net value (after line discounts, before delivery) is outside them: `checkout.vendor_min_not_met` / `checkout.vendor_max_exceeded`, with `vendor_org_id`, `order_total` and the limit in the error fields (`vendor_limits.go`; the postgres repository implements the optional `VendorLimitsReader`). A maximum of 0 means none (migration 278 turned the untouched legacy default of 50.00 into 0, made 0 the column default and relaxed `org_price_range` to `max = 0 OR max >= min`). A negotiation is not held to the limits. The same gate covers the website, the REST checkout, smart orders and ERP purchase orders.

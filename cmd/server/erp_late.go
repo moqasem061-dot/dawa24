@@ -108,3 +108,21 @@ func (l *lateERPSmartOrderDrafter) Draft(ctx context.Context, req erp.SmartOrder
 	}
 	return d.Draft(ctx, req)
 }
+
+// SmartOrderStatus implements erp.SmartOrderStatusReader when the bound
+// drafter does.
+func (l *lateERPSmartOrderDrafter) SmartOrderStatus(ctx context.Context, orgID int64, id string) (erp.SmartOrderStatus, error) {
+	if l == nil {
+		return erp.SmartOrderStatus{}, erp.NewError("ERP_UNAVAILABLE", 503, nil)
+	}
+	l.mu.RLock()
+	d := l.drafter
+	l.mu.RUnlock()
+	r, ok := d.(erp.SmartOrderStatusReader)
+	if !ok {
+		return erp.SmartOrderStatus{}, erp.NewError("ERP_UNAVAILABLE", 503, nil)
+	}
+	return r.SmartOrderStatus(ctx, orgID, id)
+}
+
+var _ erp.SmartOrderStatusReader = (*lateERPSmartOrderDrafter)(nil)

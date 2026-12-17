@@ -2,8 +2,9 @@ package main
 
 import (
 	"context"
-	"github.com/moqasem061-dot/dawa24/internal/composition/supplierpayports"
 	"log/slog"
+
+	"github.com/moqasem061-dot/dawa24/internal/composition/supplierpayports"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/moqasem061-dot/dawa24/internal/modules/aicapabilities"
@@ -366,10 +367,16 @@ func buildUIHandler(
 	})
 
 	// Smart ordering (specs/001-smart-ordering-system).
-	smartOrderSvc := wireSmartOrder(db, uiHandler, orgSvcUI, workflow.NewCoverageService(db), commSvcUI, uiAvailability, ai, uiProgress, log)
+	smartOrderSvc, smartOrderAuto := wireSmartOrder(db, uiHandler, orgSvcUI, workflow.NewCoverageService(db), commSvcUI, uiAvailability, ai, uiProgress, log)
 	if smartOrderSvc != nil && orgSvcUI != nil {
-		// The ERP API drafts smart orders through the same service the website uses.
-		deps.erpSmartOrder.bind(&erpSmartOrderDrafter{runs: smartOrderSvc, orgs: orgSvcUI, ai: ai, grants: permissions, log: log})
+		// The ERP API drafts smart orders through the same service the website
+		// uses, and the autopilot completes them (owner decision 2026-12-17).
+		drafter := &erpSmartOrderDrafter{runs: smartOrderSvc, orgs: orgSvcUI, ai: ai, grants: permissions, log: log}
+		if smartOrderAuto != nil {
+			drafter.auto = smartOrderAuto
+			drafter.status = smartOrderAuto
+		}
+		deps.erpSmartOrder.bind(drafter)
 	}
 
 	// Unified durable imports (Task 18).

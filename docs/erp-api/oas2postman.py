@@ -41,6 +41,9 @@ ERRORS = {
         (422, "Too many items", "ERP_SMART_ORDER_TOO_MANY", {"limit": 5000}),
         (422, "An item is not valid", "ERP_SMART_ORDER_ITEM_INVALID", {"item": 2, "fields": ["quantity"]}),
         (422, "Reference missing", "ERP_VALIDATION", {"fields": ["reference"]})],
+    "/smart-orders/{smartOrderId}": [
+        (403, "Key lacks erp.smartorder.write", "ERP_SCOPE_MISSING", {"requiredScope": "erp.smartorder.write"}),
+        (404, "No smart order with this id", "ERP_NOT_FOUND", None)],
     "/offers": [(403, "Key lacks erp.po.create", "ERP_SCOPE_MISSING", {"requiredScope": "erp.po.create"}),
                (422, "Barcode missing", "ERP_VALIDATION", {"fields": ["barcode"]})],
 }
@@ -178,24 +181,30 @@ PLAN = [
          "**ماذا يفعل:** ينشئ طلب شراء على دواء24 من نظامكم. أرسل كود الصنف عندكم في `code` لكل سطر، فيُحفظ ويظهر كـ `code` "
          "كلما قرأت الطلب."),
     ]),
-    ("05 Smart order - الطلب الذكي", "For pharmacies: send a product list and Dawa24 prepares a smart order for the user to continue. / للصيدليات: أرسل قائمة أصناف وكميات وتجهز دواء24 طلباً ذكياً يكمله المستخدم.", [
-        ("POST", "/smart-orders", "1. Create a smart-order draft - إنشاء مسودة طلب ذكي",
-         "**What it does:** sends a list of products with quantities. Dawa24 creates a smart order (طلب ذكي) and parks it at the "
-         "column-mapping step. **Nothing is matched and nothing is ordered.** The user opens `continueUrl` (or Smart order history, "
-         "then Continue), confirms the columns and carries on as with an uploaded file.\n\n"
+    ("05 Smart order - الطلب الذكي", "For pharmacies: send a product list and Dawa24 matches it, chooses suppliers and places the order automatically. / للصيدليات: أرسل قائمة أصناف وكميات فتطابقها دواء24 وتختار المورّدين وتنشئ الطلب تلقائياً.", [
+        ("POST", "/smart-orders", "1. Place a smart order (automatic) - إنشاء طلب ذكي تلقائي",
+         "**What it does:** sends a list of products with quantities. Dawa24 completes the smart order (طلب ذكي) on its own, "
+         "exactly as a person would on the website: maps the columns, matches every line to a Dawa24 product, chooses a supplier "
+         "per line by the organization's saved smart-order settings, and **places the purchase order**. The reply comes as soon as "
+         "the order is queued (`state: queued`); read the result with **2. Read a smart order's result**.\n\n"
+         "**Safety:** a line is ordered only when its product is identified with confidence (barcode, your code, a saved matching "
+         "decision, an exact name, or a name match that passed every strength, dosage-form and look-alike check). Anything less is "
+         "not ordered and is reported with its reason. Nothing is ever substituted.\n\n"
          "**Fields:**\n"
          "| Field | Required | Meaning |\n|---|---|---|\n"
-         "| reference | yes | Your own unique number for this list (max 100). Sending it again with the same list returns the same draft |\n"
+         "| reference | yes | Your own unique number for this list (max 100). Sending it again with the same list returns the same smart order |\n"
          "| name | no | A name for the list (max 120) |\n"
          "| items[].productName / barcode / sku | at least one | Product name, barcode or your own code |\n"
          "| items[].quantity | yes | Whole number from 1 to 100000 |\n\n"
          "1 to 5000 items per request. Needs the key permission `erp.smartorder.write`, a buying user and a receiving branch on the key.\n\n"
-         "**The reply** is `201` for a new draft and `200` when the same `reference` and list were already sent. The same `reference` "
-         "with a different list is refused (409).\n\n"
-         "**ماذا يفعل:** يرسل قائمة أصناف وكميات، فتنشئ دواء24 طلباً ذكياً وتتركه عند خطوة ربط الأعمدة. **لا تتم مطابقة ولا يُرسل أي طلب.** "
-         "يفتح المستخدم `continueUrl` (أو سجل الطلبات الذكية ثم متابعة)، يؤكد الأعمدة ويكمل كما لو رفع ملفاً.\n\n"
-         "**المرجع `reference`:** رقمك الفريد لهذه القائمة؛ إعادة إرساله مع القائمة نفسها ترجع المسودة نفسها. "
+         "**ماذا يفعل:** يرسل قائمة أصناف وكميات، فتكمل دواء24 الطلب الذكي تلقائياً كما يفعله المستخدم: ربط الأعمدة، مطابقة كل صنف، "
+         "اختيار المورّد حسب إعدادات المنشأة، ثم **إنشاء أمر الشراء**. الصنف الذي لا تتأكد مطابقته لا يُطلب ويظهر سببه في نتيجة الطلب. "
          "يلزم للمفتاح صلاحية `erp.smartorder.write` ومستخدم شراء وفرع استلام."),
+        ("GET", "/smart-orders/{smartOrderId}", "2. Read a smart order's result - نتيجة الطلب الذكي",
+         "**What it does:** returns what the smart order did: `state` (`processing`, `ordered`, `partially_ordered`, `not_ordered`, "
+         "`needs_review`, `failed`), the `orderId` placed, and every line `ordered`, `skipped` (with `reason`) or `pending`. "
+         "Poll every few seconds until `state` is no longer `processing`.\n\n"
+         "**ماذا يفعل:** يرجع نتيجة الطلب الذكي: حالته ورقم أمر الشراء، وكل صنف هل طُلب أم لا ولماذا. كرر الطلب كل بضع ثوانٍ حتى تنتهي المعالجة."),
     ]),
 ]
 
@@ -297,7 +306,7 @@ def build(method, path, name, text):
             elif (method, path, str(code)) == ("POST", "/orders/purchase", "200"):
                 label = "Already created (same externalReference sent again)"
             elif (method, path, str(code)) == ("POST", "/smart-orders", "201"):
-                label = "Draft created"
+                label = "Created and queued"
             elif (method, path, str(code)) == ("POST", "/smart-orders", "200"):
                 label = "Already created (same reference sent again)"
             elif str(code) == "409" and isinstance(val, dict) and "error" in val:

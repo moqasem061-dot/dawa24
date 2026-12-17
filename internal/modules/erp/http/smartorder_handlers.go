@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/go-chi/chi/v5"
+
 	"github.com/moqasem061-dot/dawa24/internal/modules/erp"
 )
 
@@ -101,4 +103,22 @@ func (h *Handler) postSmartOrder(w http.ResponseWriter, r *http.Request) {
 		status = http.StatusOK
 	}
 	writeOK(w, r, status, res.Row)
+}
+
+// getSmartOrder answers GET /smart-orders/{smartOrderId}: the run's state, the
+// order it placed, and every line ordered or skipped with its reason.
+func (h *Handler) getSmartOrder(w http.ResponseWriter, r *http.Request) {
+	principal, ok := principalFromContext(r.Context())
+	if !ok {
+		writeError(w, r, erp.NewError("ERP_AUTH_MISSING", 401, nil))
+		return
+	}
+	id := chi.URLParam(r, "smartOrderId")
+	setCallRef(r.Context(), id)
+	st, err := h.svc.GetSmartOrder(r.Context(), principal, id)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	writeOK(w, r, http.StatusOK, st)
 }

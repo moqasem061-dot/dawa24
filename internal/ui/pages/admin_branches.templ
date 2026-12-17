@@ -611,7 +611,7 @@ templ AdminBranchForm(data AdminBranchesPageData, lang string) {
 				<label class="form-label text-xs font-bold">
 					موقع الفرع على الخريطة (سيتم التحريك تلقائياً عند اختيار المدينة)
 				</label>
-				<div id="admin-branch-map-picker" class="d-flex flex-col gap-2" data-map-picker data-default-lat="30.0444" data-default-lon="31.2357">
+				<div id="admin-branch-map-picker" class="d-flex flex-col gap-2" data-map-picker data-require-location data-default-lat="30.0444" data-default-lon="31.2357">
 					<div class="map-container map-canvas map-canvas-sm rounded-lg border"></div>
 					<div class="d-flex items-center justify-between text-xs">
 						<span data-map-coords-badge class="tabular-nums font-bold text-primary">30.0444, 31.2357</span>
@@ -624,9 +624,10 @@ templ AdminBranchForm(data AdminBranchesPageData, lang string) {
 
 			<div class="form-group mb-0">
 				<label class="form-label text-xs font-bold">
-					رابط خرائط Google (اختياري)
+					أو الصق رابط موقعك من خرائط Google
 				</label>
-				<input type="url" name="google_maps_url" x-model="form.google_maps_url" data-map-google-url placeholder="https://maps.google.com/?q=30.0444,31.2357" class="form-control text-xs font-semibold" dir="ltr"/>
+				<input type="text" inputmode="url" name="google_maps_url" x-model="form.google_maps_url" data-map-google-url placeholder="https://maps.app.goo.gl/..." class="form-control text-xs font-semibold" dir="ltr"/>
+				<p class="form-hint">افتح موقعك في خرائط Google ثم «مشاركة» ← «نسخ الرابط» والصقه هنا (يدعم الروابط المختصرة والإحداثيات). يُنقل المؤشر ويُملأ العنوان والمنطقة تلقائياً.</p>
 			</div>
 
 			<!-- Section: Institutional Works -->

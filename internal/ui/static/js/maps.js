@@ -339,6 +339,60 @@ window.syncCityDropdownsWithCoordinates = function (lat, lon) {
 };
 
 // Universal Leaflet & Interactive Map Engine
+/* --------------------------------------------------------------------------
+   Shared location helpers (map pickers, locate button, Google Maps links).
+   -------------------------------------------------------------------------- */
+function dawaToast(message, kind) {
+  if (typeof window.showToast === 'function') {
+    window.showToast(message, kind || 'info');
+  } else {
+    console.warn('[location]', message);
+  }
+}
+
+// Egypt's bounding box with a margin. Used to warn, never to refuse.
+window.dawaInEgypt = function (lat, lon) {
+  return lat >= 21.5 && lat <= 32.0 && lon >= 24.5 && lon <= 37.2;
+};
+
+// Mirrors internal/shared/mapsurl.Coordinates: the pin (!3d!4d) beats an
+// explicit query, which beats the viewport (@lat,lng). Arabic-Indic digits and
+// the Arabic comma are accepted. Returns [lat, lon] or null.
+window.dawaParseMapsCoords = function (text) {
+  if (!text) return null;
+  let t = String(text).trim();
+  for (let i = 0; i < 2; i++) {
+    try { t = decodeURIComponent(t.replace(/\+/g, ' ')); } catch (_) { break; }
+  }
+  t = t.replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+       .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06F0))
+       .replace(/\u066B/g, '.');
+  const n = '([-+]?\\d{1,3}\\.\\d+)';
+  const patterns = [
+    new RegExp('!3d' + n + '!4d' + n),
+    new RegExp('[?&](?:q|query|ll|sll|center|destination|daddr|saddr|cbll|viewpoint)=(?:loc:)?\\s*' + n + '\\s*,\\s*' + n, 'i'),
+    new RegExp('/(?:place|search|dir)/(?:[^/?#]*/)*?' + n + ',\\s*\\+?' + n),
+    new RegExp('@' + n + ',' + n),
+    new RegExp('^\\s*' + n + '\\s*[,\u060C]\\s*' + n + '\\s*$'),
+  ];
+  for (const re of patterns) {
+    const m = t.match(re);
+    if (m) {
+      const lat = parseFloat(m[1]);
+      const lon = parseFloat(m[2]);
+      if (!isNaN(lat) && !isNaN(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && !(lat === 0 && lon === 0)) {
+        return [lat, lon];
+      }
+    }
+  }
+  const dms = t.match(/(\d{1,3})°\s*(\d{1,2})['′]\s*(\d{1,2}(?:\.\d+)?)["″]?\s*([NS])[\s,]+(\d{1,3})°\s*(\d{1,2})['′]\s*(\d{1,2}(?:\.\d+)?)["″]?\s*([EW])/);
+  if (dms) {
+    const conv = (d, mi, sec, h) => { let v = +d + mi / 60 + sec / 3600; return (h === 'S' || h === 'W') ? -v : v; };
+    return [conv(dms[1], dms[2], dms[3], dms[4]), conv(dms[5], dms[6], dms[7], dms[8])];
+  }
+  return null;
+};
+
 function initMapPickers() {
   const containers = document.querySelectorAll('[data-map-picker]');
   if (!containers.length) return;
@@ -629,32 +683,65 @@ function initMapPickers() {
       radiusInput.addEventListener('change', onRadiusChange);
     }
 
-    // Google Maps URL Paste & Input Auto-Extractor
+    // Google Maps link → coordinates. A full link is read here; a short link
+    // (maps.app.goo.gl) is followed by the server (/geo/maps-link), which only
+    // walks Google's own hosts. The result is applied as a user action, so the
+    // city, governorate and address fields fill exactly as a click on the map
+    // would fill them.
     if (gmapsInput) {
-      const onGmapsUrlInput = () => {
-        const val = gmapsInput.value.trim();
-        if (!val) return;
-        
-        const qMatch = val.match(/[?&]q=([-+]?\d*\.?\d+)[,\s]+([-+]?\d*\.?\d+)/i);
-        const atMatch = val.match(/@([-+]?\d*\.?\d+)[,\s]+([-+]?\d*\.?\d+)/);
-        const llMatch = val.match(/[?&]ll=([-+]?\d*\.?\d+)[,\s]+([-+]?\d*\.?\d+)/i);
-        const rawMatch = val.match(/^([-+]?\d*\.?\d+)[,\s]+([-+]?\d*\.?\d+)$/);
-
-        let match = qMatch || atMatch || llMatch || rawMatch;
-        if (match) {
-          const parsedLat = parseFloat(match[1]);
-          const parsedLon = parseFloat(match[2]);
-          if (!isNaN(parsedLat) && !isNaN(parsedLon)) {
-            updateCoordinates(parsedLat, parsedLon, 16, false);
-            if (window.showToast) {
-              showToast('تم استخراج وتعيين الإحداثيات تلقائياً من الرابط 📍', 'success');
-            }
-          }
+      let lastResolved = '';
+      let resolveTimer = null;
+      const applyFromLink = (lat, lon) => {
+        container._dawaLocated = true;
+        updateCoordinates(lat, lon, 17, true);
+        if (!window.dawaInEgypt(lat, lon)) {
+          dawaToast('الإحداثيات المستخرجة تقع خارج مصر. تأكد من الرابط قبل الحفظ.', 'warning');
+        } else {
+          dawaToast('تم تحديد الموقع من رابط خرائط Google وتحديث العنوان والمنطقة.', 'success');
         }
       };
+      const onGmapsUrlInput = () => {
+        const val = gmapsInput.value.trim();
+        if (!val || val === lastResolved) return;
+        const local = window.dawaParseMapsCoords(val);
+        if (local) {
+          applyFromLink(local[0], local[1]);
+          lastResolved = gmapsInput.value.trim();
+          return;
+        }
+        if (!/^https:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps|(www\.)?google\.[a-z.]+\/maps|maps\.google\.[a-z.]+)/i.test(val)) return;
+        clearTimeout(resolveTimer);
+        resolveTimer = setTimeout(async () => {
+          gmapsInput.setAttribute('aria-busy', 'true');
+          try {
+            const res = await fetch('/geo/maps-link?url=' + encodeURIComponent(val), { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+            const data = await res.json().catch(() => ({}));
+            if (res.ok && typeof data.lat === 'number' && typeof data.lon === 'number') {
+              applyFromLink(data.lat, data.lon);
+              lastResolved = gmapsInput.value.trim();
+            } else {
+              dawaToast(data.error || 'تعذّر استخراج الإحداثيات من هذا الرابط.', 'warning');
+            }
+          } catch (_) {
+            dawaToast('تعذّر الاتصال لقراءة الرابط. تحقق من الإنترنت ثم حاول مجدداً.', 'warning');
+          } finally {
+            gmapsInput.removeAttribute('aria-busy');
+          }
+        }, 400);
+      };
+      gmapsInput.addEventListener('change', onGmapsUrlInput);
       gmapsInput.addEventListener('input', onGmapsUrlInput);
       gmapsInput.addEventListener('paste', () => setTimeout(onGmapsUrlInput, 50));
     }
+
+    // Any deliberate placement counts as "the person chose this location".
+    map.on('click', () => { container._dawaLocated = true; container._dawaLocateSession = null; });
+    marker.on('dragstart', () => { container._dawaLocated = true; container._dawaLocateSession = null; });
+    if (latInput && lonInput) {
+      latInput.addEventListener('change', (e) => { if (e.isTrusted) container._dawaLocated = true; });
+      lonInput.addEventListener('change', (e) => { if (e.isTrusted) container._dawaLocated = true; });
+    }
+    container._dawaInitialLatLon = [initialLat, initialLon];
 
     // Auto Invalidate Size for Modals and Tabs
     const modalParent = container.closest('dialog, .modal, .tab-pane');
@@ -822,13 +909,17 @@ window.setMapPickerLocation = dawaSetMapLocation;
 
   var LOCATE_SELECTOR = '[data-map-locate], [data-locate-me-btn], .btn-locate';
 
-  function toast(message, kind) {
-    if (typeof window.showToast === 'function') {
-      window.showToast(message, kind || 'info');
-    } else {
-      console.warn('[locate]', message);
-    }
-  }
+  // How long to keep listening for a better fix, and what counts as good.
+  // A phone's GPS settles to 5–30 m within seconds. A desktop has no GPS: the
+  // browser answers from Wi-Fi (50–500 m) or, with no Wi-Fi scan, from the
+  // internet provider's IP address — which in Egypt routinely names a city in
+  // another governorate. That is how a pharmacy in Sohag was saved in Cairo:
+  // the old code took the first, coarse answer (even a cached one) and said
+  // "located" without saying how rough it was.
+  var WATCH_MS = 15000;
+  var GOOD_M = 100;       // stop listening early
+  var USABLE_M = 1500;    // apply, but ask the person to check the pin
+  var REJECT_M = 5000;    // IP-level: do not move the pin at all
 
   function setBusy(btn, busy) {
     if (busy) {
@@ -837,101 +928,133 @@ window.setMapPickerLocation = dawaSetMapLocation;
       }
       btn.disabled = true;
       btn.setAttribute('aria-busy', 'true');
-      btn.textContent = 'جارٍ التحديد…';
+      btn.textContent = 'جارٍ التحديد بدقة…';
       return;
     }
     btn.disabled = false;
     btn.removeAttribute('aria-busy');
     if (btn._originalLabel) {
-      // Restore this button's own wording. Overwriting it with one hard-coded
-      // string made every locate button on the page say the same thing after
-      // the first click.
       btn.replaceChildren.apply(btn, btn._originalLabel.map(function (n) { return n.cloneNode(true); }));
     }
   }
 
-  function applyPosition(btn, pos) {
+  function formatAccuracy(m) {
+    return m >= 1000 ? (m / 1000).toFixed(1) + ' كم' : Math.round(m) + ' متر';
+  }
+
+  function applyPosition(btn, lat, lon) {
     var container = btn.closest('[data-map-picker]');
     var setCoords = container && container._updateCoords;
-    var lat = pos.coords.latitude;
-    var lon = pos.coords.longitude;
-
     if (typeof setCoords === 'function') {
-      setCoords(lat, lon, 16, true);
-    } else {
-      // No map beside this button: still fill whatever coordinate inputs the
-      // surrounding form has, so the button is not simply inert.
-      var scope = btn.closest('form') || document;
-      var latInput = scope.querySelector('[data-map-input="lat"], input[name="latitude"]');
-      var lonInput = scope.querySelector('[data-map-input="lon"], input[name="longitude"]');
-      if (latInput) { latInput.value = lat.toFixed(8); latInput.dispatchEvent(new Event('input', { bubbles: true })); }
-      if (lonInput) { lonInput.value = lon.toFixed(8); lonInput.dispatchEvent(new Event('input', { bubbles: true })); }
+      container._dawaLocated = true;
+      setCoords(lat, lon, 17, true);
+      return;
     }
-
+    // No map beside this button: fill the form's coordinate inputs.
+    var scope = btn.closest('form') || document;
+    var latInput = scope.querySelector('[data-map-input="lat"], input[name="latitude"]');
+    var lonInput = scope.querySelector('[data-map-input="lon"], input[name="longitude"]');
+    if (latInput) { latInput.value = lat.toFixed(8); latInput.dispatchEvent(new Event('input', { bubbles: true })); }
+    if (lonInput) { lonInput.value = lon.toFixed(8); lonInput.dispatchEvent(new Event('input', { bubbles: true })); }
     if (typeof window.syncCityDropdownsWithCoordinates === 'function') {
       window.syncCityDropdownsWithCoordinates(lat, lon);
     }
     if (typeof window.fetchDetailedAddressFromCoords === 'function') {
       window.fetchDetailedAddressFromCoords(lat, lon, btn);
     }
-    toast('تم تحديد موقعك الجغرافي وتحديث العنوان والمنطقة.', 'success');
   }
 
   function describeError(err) {
-    if (!err) return 'تعذّر تحديد موقعك. حاول مرة أخرى.';
+    if (!err) return 'تعذّر تحديد موقعك. حرّك المؤشر على الخريطة أو الصق رابط خرائط Google.';
     switch (err.code) {
-      case 1: // PERMISSION_DENIED
-        return 'تم رفض إذن الوصول للموقع. فعّل إذن الموقع لهذا الموقع من إعدادات المتصفح ثم حاول مجدداً.';
-      case 2: // POSITION_UNAVAILABLE
-        return 'خدمة تحديد الموقع غير متاحة على هذا الجهاز حالياً. تأكد من تفعيل GPS أو خدمات الموقع.';
-      case 3: // TIMEOUT
-        return 'استغرق تحديد الموقع وقتاً أطول من المتوقع. حاول مرة أخرى في مكان مكشوف.';
+      case 1:
+        return 'تم رفض إذن الوصول للموقع. فعّل إذن الموقع من إعدادات المتصفح، أو حرّك المؤشر على الخريطة، أو الصق رابط خرائط Google.';
+      case 2:
+        return 'خدمة تحديد الموقع غير متاحة على هذا الجهاز. حرّك المؤشر على الخريطة أو الصق رابط خرائط Google.';
+      case 3:
+        return 'لم يصل موقع دقيق في الوقت المحدد. حرّك المؤشر على الخريطة أو الصق رابط خرائط Google.';
       default:
-        return 'تعذّر تحديد موقعك. حاول مرة أخرى.';
+        return 'تعذّر تحديد موقعك. حرّك المؤشر على الخريطة أو الصق رابط خرائط Google.';
     }
   }
 
-  /* Two stages, deliberately.
-   *
-   * A single high-accuracy request with maximumAge: 0 is what the previous
-   * version sent, and on Safari — macOS and iOS both — a cold receiver
-   * routinely spends longer than its ten-second timeout getting a first fix,
-   * so the button reported failure on a device that would have answered. A
-   * coarse fix arrives in about a second and is accurate enough to place a
-   * pharmacy branch; the precise one then refines it if it arrives. */
+  /* One session per click: watchPosition with high accuracy and no cache,
+   * keeping the most accurate reading. A reading is applied only when it is
+   * better than the one already shown, and only while the person has not
+   * placed the pin themselves since clicking. */
   function locate(btn) {
     if (!window.isSecureContext) {
-      toast('تحديد الموقع يتطلب اتصالاً آمناً (HTTPS). افتح الموقع عبر رابط آمن ثم حاول مجدداً.', 'warning');
+      dawaToast('تحديد الموقع يتطلب اتصالاً آمناً (HTTPS). افتح الموقع عبر رابط آمن ثم حاول مجدداً.', 'warning');
       return;
     }
     if (!navigator.geolocation) {
-      toast('متصفحك لا يدعم خاصية تحديد الموقع. أدخل الإحداثيات يدوياً أو الصق رابط خرائط Google.', 'warning');
+      dawaToast('متصفحك لا يدعم خاصية تحديد الموقع. حرّك المؤشر على الخريطة أو الصق رابط خرائط Google.', 'warning');
       return;
     }
 
-    setBusy(btn, true);
-    var settled = false;
+    var container = btn.closest('[data-map-picker]');
+    var session = {};
+    if (container) container._dawaLocateSession = session;
+    var best = null;
+    var applied = null;
+    var watchId = null;
+    var done = false;
 
-    navigator.geolocation.getCurrentPosition(
-      function (pos) {
-        settled = true;
-        setBusy(btn, false);
-        applyPosition(btn, pos);
-        // Refine quietly. A failure here is not a failure of the button: the
-        // coarse fix is already applied and reported.
-        navigator.geolocation.getCurrentPosition(
-          function (precise) { applyPosition(btn, precise); },
-          function () {},
-          { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
-        );
-      },
+    setBusy(btn, true);
+
+    function stillMine() {
+      return !container || container._dawaLocateSession === session;
+    }
+
+    function finish(err) {
+      if (done) return;
+      done = true;
+      if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+      clearTimeout(timer);
+      setBusy(btn, false);
+      if (!stillMine()) return; // the person placed the pin meanwhile
+      if (container) container._dawaLocateSession = null;
+
+      if (!best) {
+        dawaToast(describeError(err), 'warning');
+        return;
+      }
+      var acc = best.coords.accuracy;
+      if (acc > REJECT_M) {
+        dawaToast('الموقع الذي أعطاه المتصفح تقريبي جداً (دقة نحو ' + formatAccuracy(acc) + ') لأن هذا الجهاز لا يحتوي على GPS، فلم نعتمده. حرّك المؤشر على الخريطة إلى مكانك، أو الصق رابط موقعك من خرائط Google، أو استخدم الهاتف.', 'warning');
+        return;
+      }
+      if (acc > USABLE_M) {
+        dawaToast('تم تحديد موقع تقريبي (دقة نحو ' + formatAccuracy(acc) + '). تأكد من مكان المؤشر واسحبه إلى الموقع الصحيح قبل الحفظ.', 'warning');
+        return;
+      }
+      dawaToast('تم تحديد موقعك (دقة نحو ' + formatAccuracy(acc) + ') وتحديث العنوان والمنطقة. راجع مكان المؤشر قبل الحفظ.', 'success');
+    }
+
+    function onReading(pos) {
+      if (done || !stillMine()) return;
+      var acc = pos.coords.accuracy || Infinity;
+      if (best && acc >= best.coords.accuracy) return;
+      best = pos;
+      if (acc <= REJECT_M && (!applied || acc < applied)) {
+        applied = acc;
+        applyPosition(btn, pos.coords.latitude, pos.coords.longitude);
+        if (container) container._dawaLocateSession = session; // applyPosition is ours, not the person's
+      }
+      if (acc <= GOOD_M) finish();
+    }
+
+    var timer = setTimeout(function () { finish(); }, WATCH_MS);
+    watchId = navigator.geolocation.watchPosition(
+      onReading,
       function (err) {
-        if (settled) return;
-        setBusy(btn, false);
         console.warn('geolocation:', err && err.message);
-        toast(describeError(err), 'warning');
+        // Permission refused ends the session; a timeout or a transient
+        // failure lets the watch continue until WATCH_MS.
+        if (err && err.code === 1) finish(err);
+        else if (!best && err && err.code === 2) finish(err);
       },
-      { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 }
+      { enableHighAccuracy: true, timeout: WATCH_MS, maximumAge: 0 }
     );
   }
 
@@ -941,6 +1064,30 @@ window.setMapPickerLocation = dawaSetMapLocation;
     e.preventDefault();
     locate(btn);
   });
+
+  /* A branch saved with the picker's untouched default (central Cairo) is the
+   * other way a branch ends up in the wrong governorate: nobody moved the pin.
+   * Saving asks once; a second press saves anyway (the default may be right). */
+  document.addEventListener('submit', function (e) {
+    var form = e.target;
+    if (!form || form.tagName !== 'FORM') return;
+    var picker = form.querySelector('[data-map-picker][data-require-location]');
+    if (!picker || picker._dawaLocated || form.dataset.locationConfirmed === 'true') return;
+    var latEl = form.querySelector('[data-map-lat], [data-map-input="lat"]');
+    var lonEl = form.querySelector('[data-map-lon], [data-map-input="lon"]');
+    var lat = latEl ? parseFloat(latEl.value) : NaN;
+    var lon = lonEl ? parseFloat(lonEl.value) : NaN;
+    var isDefault = Math.abs(lat - 30.0444) < 1e-4 && Math.abs(lon - 31.2357) < 1e-4;
+    if (!isDefault) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    form.dataset.locationConfirmed = 'true';
+    delete form.dataset.submitting;
+    var submitBtn = form.querySelector('button[type="submit"], input[type="submit"]');
+    if (submitBtn) setTimeout(function () { submitBtn.classList.remove('is-busy'); }, 40);
+    dawaToast('لم يتم تحديد موقع الفرع بعد، والمؤشر على وسط القاهرة. اضغط «موقعي الحالي» أو حرّك المؤشر أو الصق رابط خرائط Google، أو اضغط حفظ مرة أخرى إذا كان الموقع صحيحاً.', 'warning');
+    picker.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, true);
 })();
 
 // Global helper to search coordinate fallbacks by Egyptian city or governorate name

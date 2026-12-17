@@ -59,8 +59,10 @@ func (h *Handler) Routes() chi.Router {
 		// Purchase orders (S7): the offers lookup and the order creation.
 		r.Get("/offers", h.getOffers)
 		r.Post("/orders/purchase", h.postPurchase)
-		// Smart-order drafts: a product list parked at the column-mapping step.
+		// Smart orders: a product list completed automatically (matched,
+		// supplier chosen, order placed), and read back line by line.
 		r.Post("/smart-orders", h.postSmartOrder)
+		r.Get("/smart-orders/{smartOrderId}", h.getSmartOrder)
 	})
 	r.NotFound(func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, erp.NewError("ERP_NOT_FOUND", 404, nil))

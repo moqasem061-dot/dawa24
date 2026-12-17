@@ -118,7 +118,7 @@ func (r *Repository) GetSupplierProfile(ctx context.Context, id int64) (*org.Sup
 				COALESCE(name->>'en', name->>'ar', ''),
 				COALESCE(type, 'company'),
 				COALESCE(min_order_price, 10.00),
-				COALESCE(max_order_price, 50.00),
+				COALESCE(max_order_price, 0),
 				COALESCE(organization_number, ''),
 				COALESCE(email, ''),
 				COALESCE(phone, ''),

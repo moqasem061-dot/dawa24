@@ -54,12 +54,17 @@ type OrganizationProfileView struct {
 	Sections        []OrganizationProfileSection
 	NoticeKind      string
 	Notice          string
+	// NoticeSection names the section a save result belongs to; that section
+	// shows the notice beside its button instead of the top of the page.
+	NoticeSection string
 }
 
 templ OrganizationProfilePage(v OrganizationProfileView, lang, dir string) {
 	@layouts.ShellFor(v.Title+" | دوا 24", "organization", lang, dir, authctx.FromContext(ctx)) {
 		<div class="page-container max-w-6xl">
-			@roleNotice(v.NoticeKind, v.Notice)
+			if v.NoticeSection == "" {
+				@roleNotice(v.NoticeKind, v.Notice)
+			}
 
 			<div class="glass-panel p-6 mb-4">
 				<div class="flex-between items-center flex-wrap gap-4">
@@ -101,6 +106,10 @@ templ organizationSection(v OrganizationProfileView, s OrganizationProfileSectio
 				<span class="badge badge-amber text-2xs font-bold">يتطلب مراجعة الإدارة</span>
 			}
 		</div>
+
+		if v.NoticeSection == string(s.Key) {
+			@roleNotice(v.NoticeKind, v.Notice)
+		}
 
 		if s.Pending != nil {
 			@organizationPendingNotice(v, s)

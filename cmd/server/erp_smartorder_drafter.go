@@ -37,6 +37,23 @@ type erpSmartOrderGrants interface {
 	Resolve(ctx context.Context, userID, orgID int64) (rbac.Grant, error)
 }
 
+// erpSmartOrderStatusReader reads a run back for the ERP (smartOrderAutopilot).
+type erpSmartOrderStatusReader = erp.SmartOrderStatusReader
+
+// SmartOrderStatus implements erp.SmartOrderStatusReader.
+func (d *erpSmartOrderDrafter) SmartOrderStatus(ctx context.Context, orgID int64, id string) (erp.SmartOrderStatus, error) {
+	if d.status == nil {
+		return erp.SmartOrderStatus{}, erp.NewError("ERP_UNAVAILABLE", 503, nil)
+	}
+	return d.status.SmartOrderStatus(ctx, orgID, id)
+}
+
+// erpSmartOrderAuto completes a drafted run without a person
+// (smartOrderAutopilot). Nil leaves the draft at the mapping step.
+type erpSmartOrderAuto interface {
+	Begin(ctx context.Context, run *smartorder.Run, userID int64) error
+}
+
 // erpSmartOrderAI reports whether the Gateway is reachable (gateway.Client).
 type erpSmartOrderAI interface {
 	Enabled() bool
@@ -54,6 +71,11 @@ type erpSmartOrderDrafter struct {
 	// grants checks the buying user holds the permissions the smart-order pages
 	// require. Nil skips the check (tests that do not exercise it).
 	grants erpSmartOrderGrants
+	// auto completes the run end to end (owner decision 2026-12-17). When it
+	// cannot start, the draft stays at the mapping step for a person.
+	auto erpSmartOrderAuto
+	// status answers GET /erp/v1/smart-orders/{id}.
+	status erpSmartOrderStatusReader
 	log    *slog.Logger
 }
 
@@ -93,7 +115,17 @@ func (d *erpSmartOrderDrafter) Draft(ctx context.Context, req erp.SmartOrderDraf
 			"run_id", run.ID, "organization_id", run.OrganizationID, "error", err)
 		return erp.SmartOrderDraft{}, erp.NewError("ERP_INTERNAL", 500, nil)
 	}
-	return erp.SmartOrderDraft{PublicID: run.PublicID, RunNumber: run.RunNumber, State: string(run.Status), Step: smartOrderMappingStep, CreatedAt: run.CreatedAt}, nil
+	step := smartOrderMappingStep
+	if d.auto != nil {
+		if err := d.auto.Begin(ctx, run, req.UserID); err != nil {
+			// The draft is intact at the mapping step; a person can finish it.
+			d.log.WarnContext(ctx, "erp smart order: autopilot did not start; left at mapping",
+				"run_id", run.ID, "organization_id", run.OrganizationID, "error", err)
+		} else {
+			step = run.CurrentStep
+		}
+	}
+	return erp.SmartOrderDraft{PublicID: run.PublicID, RunNumber: run.RunNumber, State: string(run.Status), Step: step, CreatedAt: run.CreatedAt}, nil
 }
 
 // permissionRefusal checks the buying user is an active member who holds both

@@ -21,8 +21,9 @@ const (
 	maxItemSKU            = 100
 )
 
-// CreateSmartOrder parks a smart-order draft for the buyer organization of the key
-// at the column-mapping step. Nothing is matched or ordered here. A retry with
+// CreateSmartOrder creates a smart order for the buyer organization of the key.
+// The drafter hands it to the autopilot, which completes it in the background
+// (matching, supplier choice, placing the order); GetSmartOrder reads the result. A retry with
 // the same reference and body returns the stored draft (Replay) and never a
 // second one; the same reference with another body is ERP_IDEMPOTENCY_CONFLICT.
 // A refusal deletes the idempotency row so the caller can retry. A crash leaves
@@ -90,7 +91,7 @@ func (s *Service) CreateSmartOrder(ctx context.Context, p Principal, req CreateS
 	}
 	row := SmartOrderRow{
 		SmartOrderID: draft.PublicID, RunNumber: draft.RunNumber, State: draft.State, Step: draft.Step,
-		ItemCount: len(req.Items), ContinueURL: s.smartOrderContinueURL(draft.PublicID), CreatedAt: draft.CreatedAt.UTC(),
+		ItemCount: len(req.Items), ContinueURL: s.smartOrderContinueURL(draft.PublicID, draft.Step), CreatedAt: draft.CreatedAt.UTC(),
 	}
 	body, err := json.Marshal(row)
 	if err != nil {
@@ -159,8 +160,14 @@ func normalizeSmartOrder(req CreateSmartOrderRequest) (CreateSmartOrderRequest, 
 
 // smartOrderContinueURL is the dashboard link that resumes the draft at the
 // mapping step.
-func (s *Service) smartOrderContinueURL(publicID string) string {
-	return strings.TrimRight(s.cfg.BaseURL, "/") + "/customer/smart-order/" + publicID + "/mapping"
+// A run the autopilot took (step past mapping) opens on its progress page, which
+// moves on to the results or the placed order by itself.
+func (s *Service) smartOrderContinueURL(publicID string, step int) string {
+	page := "/mapping"
+	if step > 2 {
+		page = "/progress"
+	}
+	return strings.TrimRight(s.cfg.BaseURL, "/") + "/customer/smart-order/" + publicID + page
 }
 
 // replaySmartOrder returns the stored draft of an earlier call with the same reference.

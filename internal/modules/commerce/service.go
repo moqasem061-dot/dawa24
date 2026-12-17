@@ -268,6 +268,21 @@ func (s *Service) checkout(ctx context.Context, input CheckoutInput, verify func
 	var allLines []*OrderLine
 	var calculatedShippingFee money.Amount
 
+	// Each supplier's own minimum and maximum order value (org profile,
+	// migration 278). A negotiation is a price proposal the supplier answers,
+	// not a placed order, so it is not held to them.
+	var vendorLimits map[int64]VendorOrderLimits
+	if !input.IsNegotiation {
+		ids := make([]int64, 0, len(vendorMap))
+		for id := range vendorMap {
+			ids = append(ids, id)
+		}
+		var limErr error
+		if vendorLimits, limErr = s.loadVendorLimits(ctx, ids); limErr != nil {
+			return nil, limErr
+		}
+	}
+
 	for vendorOrgID, lines := range vendorMap {
 		// Same convention as the order: subtotal gross, total net. This is also
 		// what UpdateCustomerPendingOrder recomputes, so a shipment's figures
@@ -298,6 +313,12 @@ func (s *Service) checkout(ctx context.Context, input CheckoutInput, verify func
 				return nil, apperr.Internal(addErr)
 			}
 			allLines = append(allLines, line)
+		}
+
+		if l, ok := vendorLimits[vendorOrgID]; ok {
+			if err := checkVendorLimits(vendorOrgID, shipmentNet, l); err != nil {
+				return nil, err
+			}
 		}
 
 		shipmentShippingFee := money.Zero

@@ -166,9 +166,9 @@ func applyProfileSectionTx(
 		}
 		// org_price_range enforces this in the database too; refusing here
 		// turns a constraint violation into a sentence.
-		if maxPrice.Minor() < minPrice.Minor() {
+		if !org.OrderLimitsValid(minPrice, maxPrice) {
 			return apperr.Validation("org.profile.price_range",
-				"The maximum order value must not be below the minimum.", nil)
+				"The maximum order value must be 0 (no maximum) or not below the minimum.", nil)
 		}
 		query = `
 			UPDATE org.organizations

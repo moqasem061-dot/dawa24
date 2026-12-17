@@ -615,11 +615,13 @@ paths:
     post:
       tags: [Smart orders]
       operationId: createSmartOrder
-      summary: Create a smart-order draft from a product list
+      summary: Place a smart order from a product list (fully automatic)
       description: |
         Scope: `erp.smartorder.write` (not in the default scopes: the owner ticks it when creating the key). Pharmacy keys only, and the key needs a buying user and a receiving branch. The organization needs smart-order access.
 
-        Dawa24 builds the file from your list and creates a smart order (طلب ذكي) parked at the column-mapping step. Nothing is matched and nothing is ordered. The user opens `continueUrl` (or Smart order history, then Continue), confirms the columns and carries on exactly as with an uploaded file.
+        Dawa24 completes the smart order (طلب ذكي) on its own, exactly as a person would on the website: the columns are mapped, every line is matched to a Dawa24 product, a supplier is chosen per line by the buying organization's saved smart-order settings, and the purchase order is placed with the suppliers. The call answers as soon as the order is queued (`state: queued`); poll `GET /smart-orders/{smartOrderId}` for the result.
+
+        A line is ordered only when its product is identified with confidence: barcode, your code, a saved matching decision, an exact name, or a name match that passed every strength, dosage-form and look-alike check with high confidence. Anything less is not ordered and is reported with its reason; nothing is ever substituted. A line that went out of stock or out of coverage before placing is left out, and so is a supplier's share below that supplier's minimum order value. If the automatic run cannot start, the smart order stays at the column-mapping step (`state: draft` or `mapping`) and the user can finish it from `continueUrl`.
 
         `reference` is your idempotency key. The same `reference` with the same body returns the original draft (HTTP 200); with a different body it is `ERP_IDEMPOTENCY_CONFLICT` (409). Each item needs at least one of `productName`, `barcode`, `sku` and a whole `quantity` from 1 to 100000. A request holds 1 to 5000 items.
       requestBody:
@@ -636,7 +638,7 @@ paths:
                 - { productName: "Cataflam 50 mg 20 tab", sku: CF50, quantity: 6 }
       responses:
         "201":
-          description: Draft created
+          description: Smart order created and queued
           content:
             application/json:
               schema: { $ref: "#/components/schemas/SmartOrderResponse" }
@@ -646,13 +648,13 @@ paths:
                 data:
                   smartOrderId: "0b0f9c1e-0000-4000-8000-000000000001"
                   runNumber: SO-2026-000012
-                  state: draft
-                  step: 2
+                  state: queued
+                  step: 3
                   itemCount: 3
-                  continueUrl: https://dawa24.example/customer/smart-order/0b0f9c1e-0000-4000-8000-000000000001/mapping
+                  continueUrl: https://dawa24.example/customer/smart-order/0b0f9c1e-0000-4000-8000-000000000001/progress
                   createdAt: "2026-11-24T09:30:00Z"
         "200":
-          description: Same `reference` and same body sent before. The original draft is returned, nothing new is created.
+          description: Same `reference` and same body sent before. The original smart order is returned, nothing new is created.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/SmartOrderResponse" }
@@ -662,10 +664,10 @@ paths:
                 data:
                   smartOrderId: "0b0f9c1e-0000-4000-8000-000000000001"
                   runNumber: SO-2026-000012
-                  state: draft
-                  step: 2
+                  state: queued
+                  step: 3
                   itemCount: 3
-                  continueUrl: https://dawa24.example/customer/smart-order/0b0f9c1e-0000-4000-8000-000000000001/mapping
+                  continueUrl: https://dawa24.example/customer/smart-order/0b0f9c1e-0000-4000-8000-000000000001/progress
                   createdAt: "2026-11-24T09:30:00Z"
         "403":
           description: "The key lacks the scope (`ERP_SCOPE_MISSING`), or it cannot create a smart order (`ERP_SMART_ORDER_NOT_ALLOWED`). `details.reason` is one of buying_user_or_branch, buying_user_inactive, user_permission, branch_unusable, branch_no_location, branch_no_institutional_works."
@@ -702,6 +704,52 @@ paths:
                   code: ERP_SMART_ORDER_ITEM_INVALID
                   message: { ar: "الصنف رقم 2 غير صالح: أرسل اسماً أو باركوداً أو كوداً، وكمية عددها صحيح بين 1 و 100000.", en: "Item 2 is not valid: send a name, a barcode or a code, and a whole quantity from 1 to 100000." }
                   details: { item: 2, fields: [quantity] }
+        "429": { $ref: "#/components/responses/Error" }
+  /smart-orders/{smartOrderId}:
+    get:
+      tags: [Smart orders]
+      operationId: getSmartOrder
+      summary: Read a smart order's result, line by line
+      description: |
+        Scope: `erp.smartorder.write`. The smart orders of the key's organization only.
+
+        `state` is `processing` while lines are matched and the order placed, then `ordered` (every line ordered), `partially_ordered` (an order was placed and some lines were left out), `not_ordered` (no line could be ordered), `needs_review` (the automatic run did not start; finish it on the website) or `failed`. Poll every few seconds until it is no longer `processing`.
+
+        Each item is `ordered`, `skipped` or `pending`. A skipped item's `reason` is `low_confidence_match` (the name matched, but not surely enough to order without a person), `unmatched`, `no_supplier`, `out_of_stock`, `coverage_blocked`, `institutional_blocked`, `below_min_qty`, `quota_blocked`, `blocked_pack`, `zero_qty`, `supplier_minimum_not_met` or `supplier_maximum_exceeded`. Items appear in the order sent; a line merged into an earlier line of the same product is not repeated.
+      parameters:
+        - { name: smartOrderId, in: path, required: true, schema: { type: string, maxLength: 64 } }
+      responses:
+        "200":
+          description: The smart order
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SmartOrderStatusResponse" }
+              example:
+                status: ok
+                requestId: 6e2a9c4b1d7f4038
+                data:
+                  smartOrderId: "0b0f9c1e-0000-4000-8000-000000000001"
+                  runNumber: SO-2026-000012
+                  state: partially_ordered
+                  step: 5
+                  orderId: 48213
+                  itemCount: 3
+                  orderedCount: 2
+                  skippedCount: 1
+                  estimatedTotal: "1284.50"
+                  message: null
+                  createdAt: "2026-12-17T09:30:00Z"
+                  finalizedAt: "2026-12-17T09:31:12Z"
+                  items:
+                    - { row: 1, productName: "Panadol Extra 24 tab", sku: PX24, barcode: "6221024000123", quantity: 3, status: ordered, reason: null, dawa24ProductId: 45000, dawa24ProductName: "بانادول اكسترا 24 قرص", matchBasis: identifier, matchConfidence: 1, supplierId: 812, unitNetPrice: "54.69" }
+                    - { row: 2, productName: "أوجمنتين 1 جم 14 قرص", sku: "", barcode: "6221024000456", quantity: 12, status: ordered, reason: null, dawa24ProductId: 51805, dawa24ProductName: "أوجمنتين 1 جم 14 قرص", matchBasis: identifier, matchConfidence: 1, supplierId: 812, unitNetPrice: "88.20" }
+                    - { row: 3, productName: "Cataflam 20 tab", sku: CF50, barcode: "", quantity: 6, status: skipped, reason: low_confidence_match, dawa24ProductId: 46798, dawa24ProductName: "كتافلام 50 مجم 20 قرص", matchBasis: similarity, matchConfidence: 0.78, supplierId: null, unitNetPrice: null }
+        "403": { $ref: "#/components/responses/Error" }
+        "404":
+          description: "`ERP_NOT_FOUND`: the organization has no smart order with this id."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
         "429": { $ref: "#/components/responses/Error" }
   /offers:
     get:
@@ -973,11 +1021,49 @@ components:
           properties:
             smartOrderId: { type: string, description: "The smart order's public id." }
             runNumber: { type: string }
-            state: { type: string, enum: [draft] }
-            step: { type: integer, description: "The wizard step the user lands on: 2, column mapping." }
+            state: { type: string, enum: [queued, draft, mapping], description: "`queued`: the automatic run has started; poll GET /smart-orders/{smartOrderId}. `draft` or `mapping`: it could not start and waits at the column-mapping step for a person." }
+            step: { type: integer, description: "The wizard step the run is at: 3 while processing, 2 when it waits at column mapping." }
             itemCount: { type: integer }
-            continueUrl: { type: string, format: uri, description: "Opens the draft at the column-mapping step. The user must be signed in." }
+            continueUrl: { type: string, format: uri, description: "Opens the smart order on the website (its progress page, or the column-mapping step when it waits for a person). The user must be signed in." }
             createdAt: { type: string, format: date-time }
+    SmartOrderStatusResponse:
+      type: object
+      properties:
+        status: { const: ok }
+        requestId: { type: string }
+        data:
+          type: object
+          properties:
+            smartOrderId: { type: string }
+            runNumber: { type: string }
+            state: { type: string, enum: [processing, ordered, partially_ordered, not_ordered, needs_review, failed] }
+            step: { type: integer }
+            orderId: { type: [integer, "null"], description: "The purchase order placed, once there is one." }
+            itemCount: { type: integer }
+            orderedCount: { type: integer }
+            skippedCount: { type: integer }
+            estimatedTotal: { type: [string, "null"], description: "Net value of the ordered lines, EGP." }
+            message: { type: [string, "null"], description: "Why the run failed, when it did." }
+            createdAt: { type: string, format: date-time }
+            finalizedAt: { type: [string, "null"], format: date-time }
+            items:
+              type: array
+              items:
+                type: object
+                properties:
+                  row: { type: integer, description: "1-based position in the list sent." }
+                  productName: { type: string }
+                  sku: { type: string }
+                  barcode: { type: string }
+                  quantity: { type: number }
+                  status: { type: string, enum: [ordered, skipped, pending] }
+                  reason: { type: [string, "null"] }
+                  dawa24ProductId: { type: [integer, "null"] }
+                  dawa24ProductName: { type: [string, "null"] }
+                  matchBasis: { type: [string, "null"], description: "How the product was identified: identifier (barcode or code), knowledge_* (a saved decision), exact, similarity, ai, reviewer." }
+                  matchConfidence: { type: [number, "null"] }
+                  supplierId: { type: [integer, "null"], description: "The supplier organization the line was ordered from." }
+                  unitNetPrice: { type: [string, "null"], description: "Net unit price after the supplier's discount, EGP." }
     AckRequest:
       type: object
       required: [orders]

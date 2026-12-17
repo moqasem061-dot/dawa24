@@ -43,7 +43,7 @@ templ MapPicker(props MapPickerProps) {
 		mapID := fmt.Sprintf("leaflet-map-%s-%d", namePrefix, int(latVal*1000)%100000)
 		gmapsLinkURL := fmt.Sprintf("https://www.google.com/maps?q=%.8f,%.8f", latVal, lonVal)
 	}}
-	<div class="map-picker-container s-map-picker" data-map-picker>
+	<div class="map-picker-container s-map-picker" data-map-picker data-require-location>
 		<input type="hidden" name={ fmt.Sprintf("%s_city_id", namePrefix) } data-map-city-id />
 		<!-- Header Toolbar -->
 		<div class="stack-sm s-map-picker-head">
@@ -61,7 +61,7 @@ templ MapPicker(props MapPickerProps) {
 					</span>
 				</div>
 				<div class="stack-sm s-map-picker-address">
-					انقر على الخريطة أو اسحب المؤشر لتحديد موقع المنشأة بدقة
+					انقر على الخريطة أو اسحب المؤشر لتحديد موقع المنشأة بدقة. على الكمبيوتر قد يكون «موقعي الحالي» تقريبياً، فالأدق لصق رابط خرائط Google.
 				</div>
 			</div>
 
@@ -147,15 +147,18 @@ templ MapPicker(props MapPickerProps) {
 				</div>
 			}
 			<div class="stack-sm s-span-all">
-				<label class="form-label text-xs s-map-picker-label">رابط الموقع على خرائط Google Maps</label>
+				<label class="form-label text-xs s-map-picker-label">أو الصق رابط موقعك من خرائط Google</label>
 				<input
-					type="url"
+					type="text"
+					inputmode="url"
+					dir="ltr"
 					name={ fmt.Sprintf("%s_google_maps_url", namePrefix) }
 					value={ gmapsLinkURL }
 					class="form-control tabular-nums text-xs w-full"
-					placeholder="https://maps.google.com/?q=..."
+					placeholder="https://maps.app.goo.gl/..."
 					data-map-google-url
 				/>
+				<p class="form-hint">افتح موقعك في خرائط Google ثم «مشاركة» ← «نسخ الرابط» والصقه هنا (يدعم الروابط المختصرة والإحداثيات). يُنقل المؤشر ويُملأ العنوان والمنطقة تلقائياً.</p>
 			</div>
 		</div>
 	</div>

@@ -116,6 +116,10 @@ func (h *UIHandler) RegisterPublicRoutes(r chi.Router) {
 		pub.Get("/jobs/{id}", h.JobDetailPage)
 		pub.With(h.limiter.LimitByIP(60, time.Minute)).Get("/compare/search", h.CompareQuickSearch)
 		pub.With(h.limiter.LimitByIP(60, time.Minute)).Get("/api/v1/compare/search", h.CompareQuickSearch)
+		// Google Maps link → coordinates for every map picker, signup included
+		// (hence public). Each call may follow a short link through Google's
+		// hosts, so it is limited per IP; see geo_maps_link_handlers.go.
+		pub.With(h.limiter.LimitByIP(20, time.Minute)).Get("/geo/maps-link", h.GeoMapsLinkJSON)
 
 		// The courier portal used to live here, unlisted and unauthenticated:
 		// anyone holding a waybill number could read a pharmacy's address and

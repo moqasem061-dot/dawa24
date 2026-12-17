@@ -56,8 +56,14 @@ func loadOrgProfileKeys(e *engine) {
 	addKey(e, "org.profile.unknown_section", "org", "قسم غير معروف.", "Unknown profile section.", "Validation error")
 	addKey(e, "org.profile.invalid_amount", "org", "قيمة غير صالحة.", "Invalid amount.", "Validation error")
 	addKey(e, "org.profile.price_range", "org",
-		"لا يمكن أن يقل الحد الأقصى لقيمة الطلب عن الحد الأدنى.",
-		"The maximum order value must not be below the minimum.", "Validation error")
+		"الحد الأقصى لقيمة الطلب إما 0 (بدون حد أقصى) أو لا يقل عن الحد الأدنى.",
+		"The maximum order value must be 0 (no maximum) or not below the minimum.", "Validation error")
+	addKey(e, "checkout.vendor_min_not_met", "checkout",
+		"قيمة طلبك من أحد الموردين أقل من الحد الأدنى الذي يقبله للطلب الواحد.",
+		"Your order with one supplier is below that supplier's minimum order value.", "Validation error")
+	addKey(e, "checkout.vendor_max_exceeded", "checkout",
+		"قيمة طلبك من أحد الموردين أعلى من الحد الأقصى الذي يقبله للطلب الواحد.",
+		"Your order with one supplier is above that supplier's maximum order value.", "Validation error")
 	addKey(e, "org.profile.invalid_request", "org", "معرف الطلب غير صالح.", "A valid request id is required.", "Validation error")
 	addKey(e, "org.profile.rejection_needs_reason", "org",
 		"يجب كتابة سبب الرفض.", "A rejection must say why.", "Validation error")

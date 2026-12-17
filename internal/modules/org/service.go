@@ -69,8 +69,8 @@ func (s *Service) UpdateSupplierProfile(ctx context.Context, p *SupplierOrgProfi
 	if p.NameAr == "" && p.NameEn == "" {
 		return apperr.Validation("name", "Organization name cannot be empty", nil)
 	}
-	if p.MaxOrderPrice.Minor() < p.MinOrderPrice.Minor() {
-		return apperr.Validation("max_order_price", "Maximum order price must be greater than or equal to minimum order price", nil)
+	if !OrderLimitsValid(p.MinOrderPrice, p.MaxOrderPrice) {
+		return apperr.Validation("max_order_price", "Maximum order price must be zero (no maximum) or at least the minimum order price", nil)
 	}
 	defer forgetOrganization(ctx, p.ID)
 	return s.repo.UpdateSupplierProfile(ctx, p)
